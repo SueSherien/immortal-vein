@@ -1,135 +1,134 @@
 # player.gd
 # 玩家控制器 - 处理移动、背包、种植交互
-# 适配：War3TileMapLayer（4 子层包装节点）
 class_name Player
 extends CharacterBody2D
 
-# ==================== UI 引用 ====================
-@onready var bag_ui: Control = $GameUI/CanvasLayer/BagUI
-@onready var hot_bar_ui: Control = $GameUI/CanvasLayer/HotBarUI
+@onready var bagUi: Control = $GameUI/CanvasLayer/BagUI
+@onready var hotBarUi: Control = $GameUI/CanvasLayer/HotBarUI
 
-# ==================== 库存 ====================
-@export var player_inventory: Inventory
+@export var playerInventory: Inventory
 
-# ==================== 状态机 引用 ====================
-@onready var _body_sprite: AnimatedSprite2D = $Skeleton/Body
-@onready var _head_sprite: AnimatedSprite2D = $Skeleton/Head
-@onready var _eyes_sprite: AnimatedSprite2D = $Skeleton/Eyes
-@onready var _hair_sprite: AnimatedSprite2D = $Skeleton/Hair
+@onready var _bodySprite: AnimatedSprite2D = $Skeleton/Body
+@onready var _headSprite: AnimatedSprite2D = $Skeleton/Head
+@onready var _eyesSprite: AnimatedSprite2D = $Skeleton/Eyes
+@onready var _hairSprite: AnimatedSprite2D = $Skeleton/Hair
 
 var _sprites: Array[AnimatedSprite2D]
 
-# ==================== 状态 ====================
-var is_bag_open: bool = false
-# 坐标参考子层（来自 FarmManager）
-var reference_layer: TileMapLayer = null
-# 高亮层保持原生 TileMapLayer
-var highlight_layer: TileMapLayer = null
-var farm_manager: FarmManager = null
+var isBagOpen: bool = false
+var referenceLayer: TileMapLayer = null
+var highlightLayer: TileMapLayer = null
+var rangeHighlightLayer: TileMapLayer = null
+var farmManager: FarmManager = null
 
-# ==================== 种植/高亮 ====================
-var is_seed_selected: bool = false
+var isSeedSelected: bool = false
 const HIGHLIGHT_SOURCE_ID: int = 0
+const RANGE_HIGHLIGHT_SOURCE_ID: int = 1
+const RANGE_SIZE: int = 1
 
-# ==================== 移动参数 ====================
+var _lastRangePlayerGrid: Vector2i = Vector2i(99999, 99999)
+
+# 连续种植状态
+var _isPlanting: bool = false
+var _lastPlantedGrid: Vector2i = Vector2i(99999, 99999)
+
 var speed: int = 150
-var move_direction: Vector2 = Vector2.ZERO
+var moveDirection: Vector2 = Vector2.ZERO
 
-# ==================== 动画状态 ====================
-var _current_anim: String = ""
-var _facing_suffix: String = "s"
+var _currentAnimation: String = ""
+var _facingSuffix: String = "s"
 const DIRECTION_SUFFIXES: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
-# 眼睛仅支持这些方向，其余方向隐藏
 const EYES_SUPPORTED_SUFFIXES: Array[String] = ["s", "sw", "w", "e", "se"]
 
 # ==================== 初始化 ====================
 func _ready():
-	farm_manager = FarmManager
-	_setup_highlight_layer()
-	call_deferred("_deferred_setup")
-	_sprites = [_body_sprite, _head_sprite, _eyes_sprite, _hair_sprite]
-	_play_animation("idle_s")
+	farmManager = FarmManager
+	_setupHighlightLayer()
+	call_deferred("_deferredSetup")
+	_sprites = [_bodySprite, _headSprite, _eyesSprite, _hairSprite]
+	_playAnimation("idle_s")
 
-	if hot_bar_ui:
-		hot_bar_ui.hot_bar_inventory = player_inventory
-		hot_bar_ui.hot_bar_ready()
+	if not playerInventory:
+		playerInventory = Inventory.new()
+	playerInventory.ensureSlotCount(Inventory.DEFAULT_SLOT_COUNT)
+	playerInventory.sanitizeSlots()
 
-	hot_bar_ui.selector_moved.connect(_on_hotbar_changed)
-	bag_ui.bag_closed.connect(_on_bag_closed)
-	_on_hotbar_changed(hot_bar_ui.selected_index)
+	if hotBarUi:
+		hotBarUi.hotBarInventory = playerInventory
+		hotBarUi.hotBarReady()
+		hotBarUi.selectorMoved.connect(_onHotBarChanged)
 
-func _play_animation(anim_name: String) -> void:
-	if anim_name == _current_anim:
+	if bagUi:
+		bagUi.bagClosed.connect(_onBagClosed)
+
+	if hotBarUi:
+		_onHotBarChanged(hotBarUi.selectedIndex)
+
+func _playAnimation(animationName: String) -> void:
+	if animationName == _currentAnimation:
 		return
-	_current_anim = anim_name
+	_currentAnimation = animationName
 
-	# 解析出方向后缀（anim_name 形如 "walk_s" / "idle_ne"）
-	var suffix := anim_name.get_slice("_", 1)
+	var suffix := animationName.get_slice("_", 1)
 
 	for sprite in _sprites:
-		# 眼睛：只支持 5 个方向，其余方向隐藏
-		if sprite == _eyes_sprite:
+		if sprite == _eyesSprite:
 			if suffix in EYES_SUPPORTED_SUFFIXES:
 				sprite.visible = true
-				if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim_name):
-					sprite.play(anim_name)
+				if sprite.sprite_frames and sprite.sprite_frames.has_animation(animationName):
+					sprite.play(animationName)
 			else:
 				sprite.visible = false
 			continue
 
-		# 其它精灵：正常播放（有则播，无则跳过）
-		if sprite.sprite_frames and sprite.sprite_frames.has_animation(anim_name):
-			sprite.play(anim_name)
+		if sprite.sprite_frames and sprite.sprite_frames.has_animation(animationName):
+			sprite.play(animationName)
 
-func _direction_to_suffix(dir: Vector2) -> String:
-	# 屏幕空间角度：0° = 右(e)，顺时针增加（y 向下）
-	var angle := rad_to_deg(dir.angle())
-	var idx := int(round(angle / 45.0))
-	idx = posmod(idx, 8)
-	return DIRECTION_SUFFIXES[idx]
+func _directionToSuffix(direction: Vector2) -> String:
+	var angle := rad_to_deg(direction.angle())
+	var index := int(round(angle / 45.0))
+	index = posmod(index, 8)
+	return DIRECTION_SUFFIXES[index]
 
-func _update_move_animation() -> void:
-	if move_direction.length() > 0.01:
-		_facing_suffix = _direction_to_suffix(move_direction.normalized())
-		_play_animation("walk_" + _facing_suffix)
+func _updateMoveAnimation() -> void:
+	if moveDirection.length() > 0.01:
+		_facingSuffix = _directionToSuffix(moveDirection.normalized())
+		_playAnimation("walk_" + _facingSuffix)
 	else:
-		_play_animation("idle_" + _facing_suffix)
+		_playAnimation("idle_" + _facingSuffix)
 
-func _deferred_setup():
+func _deferredSetup():
 	await get_tree().process_frame
-	# 等 FarmManager 初始化完
-	if farm_manager and farm_manager.reference_layer == null:
+	if farmManager and farmManager.referenceLayer == null:
 		await get_tree().process_frame
-	if farm_manager and farm_manager.reference_layer:
-		reference_layer = farm_manager.reference_layer
-	else:
-		push_error("player.gd: FarmManager 未提供坐标参考层！")
+	if farmManager and farmManager.referenceLayer:
+		referenceLayer = farmManager.referenceLayer
 
-# 设置高亮层（保持原生 TileMapLayer）
-func _setup_highlight_layer():
+# ==================== 高亮层初始化 ====================
+func _setupHighlightLayer():
 	var root = get_tree().current_scene
 	if not root:
 		root = get_tree().root
-	highlight_layer = root.find_child("HighlightLayer", true, false) as TileMapLayer
-	if not highlight_layer:
-		push_error("player.gd: 找不到 HighlightLayer 节点！")
-	else:
-		highlight_layer.clear()
-		_ensure_highlight_tile()
+	highlightLayer = root.find_child("HighlightLayer", true, false) as TileMapLayer
+	if highlightLayer:
+		highlightLayer.clear()
+		_ensureHighlightTile()
+	rangeHighlightLayer = root.find_child("RangeHighlightLayer", true, false) as TileMapLayer
+	if rangeHighlightLayer:
+		rangeHighlightLayer.clear()
 
-func _ensure_highlight_tile():
-	if not highlight_layer or not highlight_layer.tile_set:
+func _ensureHighlightTile():
+	if not highlightLayer or not highlightLayer.tile_set:
 		return
-
-	var tile_set = highlight_layer.tile_set
-	if tile_set.get_source_count() < 1:
-		var texture = _create_highlight_texture(Color.YELLOW)
+	var tileSet = highlightLayer.tile_set
+	if tileSet.get_source_count() < 1:
+		var texture = _createHighlightTexture(Color.YELLOW)
 		var source = TileSetAtlasSource.new()
 		source.texture = texture
 		source.create_tile(Vector2i(0, 0))
-		tile_set.add_source(source)
+		tileSet.add_source(source)
 
-func _create_highlight_texture(color: Color) -> Texture2D:
+func _createHighlightTexture(color: Color) -> Texture2D:
 	var size = 32
 	var image = Image.create(size, size, false, Image.FORMAT_RGBA8)
 	image.fill(Color.TRANSPARENT)
@@ -143,111 +142,167 @@ func _create_highlight_texture(color: Color) -> Texture2D:
 # ==================== 输入处理 ====================
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_bag"):
-		toggle_bag()
+		_toggleBag()
 
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if is_seed_selected and reference_layer:
-			# 按这次点击的位置选格，避免种到上一帧高亮的地块。
-			var mouse_local := reference_layer.make_canvas_position_local(event.position)
-			var target_grid := reference_layer.local_to_map(mouse_local)
-			if _is_in_planting_area(target_grid):
-				_try_plant(target_grid)
+	# 左键按下：开始种植
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_isPlanting = true
+			_lastPlantedGrid = Vector2i(99999, 99999)
+			_tryPlantAtMouse()
+		else:
+			_isPlanting = false
+			_lastPlantedGrid = Vector2i(99999, 99999)
 
+	# 鼠标移动：按住左键 + 选中种子 → 连续种植
 	if event is InputEventMouseMotion:
-		_update_highlight(event)
+		if _isPlanting and isSeedSelected:
+			_tryPlantAtMouse()
+		_updateHighlight(event)
 
 	if event is InputEventKey and event.pressed:
 		for i in range(10):
 			if event.keycode == KEY_1 + i:
-				hot_bar_ui.move_selector(i)
+				if hotBarUi:
+					hotBarUi.moveSelector(i)
 
 		if event.keycode == KEY_K:
-			TimeManager.skip_4_steps()
+			TimeManager.skip4Steps()
 		if event.keycode == KEY_L:
-			TimeManager.skip_to_next_day()
+			TimeManager.skipToNextDay()
+
+# ==================== 种植（鼠标位置） ====================
+func _tryPlantAtMouse():
+	if not isSeedSelected or not referenceLayer or not farmManager:
+		return
+	var mouseLocal := referenceLayer.to_local(referenceLayer.get_global_mouse_position())
+	var targetGrid := referenceLayer.local_to_map(mouseLocal)
+	if targetGrid == _lastPlantedGrid:
+		return
+	if not _isInPlantingArea(targetGrid):
+		return
+	_lastPlantedGrid = targetGrid
+	_tryPlant(targetGrid)
 
 # ==================== 高亮系统 ====================
-func _on_hotbar_changed(_index: int):
-	_update_seed_selected_state()
+func _onHotBarChanged(_index: int):
+	_updateSeedSelectedState()
 
-func _on_bag_closed():
-	_update_seed_selected_state()
+func _onBagClosed():
+	_updateSeedSelectedState()
 
-func _update_seed_selected_state():
-	var item = _get_selected_item()
-	var was_selected = is_seed_selected
-	is_seed_selected = item != null and item.plant_data != null
+func _updateSeedSelectedState():
+	var item = _getSelectedItem()
+	var wasSelected = isSeedSelected
+	isSeedSelected = item != null and item.plantData != null
 
-	if not is_seed_selected:
-		if highlight_layer:
-			highlight_layer.clear()
-	elif not was_selected:
-		_update_highlight()
+	if not isSeedSelected:
+		if highlightLayer:
+			highlightLayer.clear()
+		if rangeHighlightLayer:
+			rangeHighlightLayer.clear()
+		_isPlanting = false
+		_lastPlantedGrid = Vector2i(99999, 99999)
+	else:
+		_lastRangePlayerGrid = Vector2i(99999, 99999)
+		_refreshRangeHighlight()
+		if not wasSelected:
+			_updateHighlight()
 
-func _update_highlight(event: InputEventMouseMotion = null) -> void:
-	if not highlight_layer:
+func _updateHighlight(event: InputEventMouseMotion = null) -> void:
+	if not highlightLayer:
 		return
-	highlight_layer.clear()
+	highlightLayer.clear()
 
-	if not is_seed_selected or not reference_layer or not highlight_layer.tile_set:
+	if not isSeedSelected or not referenceLayer or not highlightLayer.tile_set:
 		return
 
-	# 鼠标移动时用事件坐标，玩家移动时读取当前光标位置。
-	var mouse_local := reference_layer.get_local_mouse_position()
+	var mouseLocal := referenceLayer.get_local_mouse_position()
 	if event:
-		mouse_local = reference_layer.make_canvas_position_local(event.position)
-	var target_grid := reference_layer.local_to_map(mouse_local)
-	if _is_in_planting_area(target_grid) and highlight_layer.tile_set.has_source(HIGHLIGHT_SOURCE_ID):
-		highlight_layer.set_cell(target_grid, HIGHLIGHT_SOURCE_ID, Vector2i(0, 0))
+		mouseLocal = referenceLayer.to_local(referenceLayer.get_global_mouse_position())
+	var targetGrid := referenceLayer.local_to_map(mouseLocal)
+	if _isInPlantingArea(targetGrid) and highlightLayer.tile_set.has_source(HIGHLIGHT_SOURCE_ID):
+		highlightLayer.set_cell(targetGrid, HIGHLIGHT_SOURCE_ID, Vector2i(0, 0))
 
-func _is_in_planting_area(target_grid: Vector2i) -> bool:
-	# 用同一个瓦片层换算玩家和目标的格子坐标。
-	var player_grid := reference_layer.local_to_map(reference_layer.to_local(global_position))
-	return farm_manager.is_plantable(target_grid) and farm_manager.is_within_range(player_grid, target_grid)
+func _refreshRangeHighlight():
+	if not rangeHighlightLayer or not referenceLayer or not farmManager:
+		return
+	rangeHighlightLayer.clear()
+	if not isSeedSelected:
+		return
+	if not rangeHighlightLayer.tile_set or not rangeHighlightLayer.tile_set.has_source(RANGE_HIGHLIGHT_SOURCE_ID):
+		return
+	var playerGrid = _getPlayerGrid()
+	for dx in range(-RANGE_SIZE, RANGE_SIZE + 1):
+		for dy in range(-RANGE_SIZE, RANGE_SIZE + 1):
+			var gridPos = playerGrid + Vector2i(dx, dy)
+			if farmManager.isPlantable(gridPos):
+				rangeHighlightLayer.set_cell(gridPos, RANGE_HIGHLIGHT_SOURCE_ID, Vector2i(0, 0))
+
+func _getPlayerGrid() -> Vector2i:
+	if not referenceLayer:
+		return Vector2i.ZERO
+	return referenceLayer.local_to_map(referenceLayer.to_local(global_position))
+
+func _isInPlantingArea(targetGrid: Vector2i) -> bool:
+	if not referenceLayer or not farmManager:
+		return false
+	var playerGrid := _getPlayerGrid()
+	return farmManager.isPlantable(targetGrid) and farmManager.isWithinRange(playerGrid, targetGrid)
 
 # ==================== 背包 ====================
-func toggle_bag():
-	if is_bag_open:
-		bag_ui.close_bag()
-		is_bag_open = false
-		hot_bar_ui.visible = true
-		_on_bag_closed()
+func _toggleBag():
+	if not playerInventory:
+		return
+
+	if isBagOpen:
+		bagUi.closeBag()
+		isBagOpen = false
+		hotBarUi.visible = true
+		_onBagClosed()
 	else:
-		bag_ui.open_bag(player_inventory)
-		is_bag_open = true
-		hot_bar_ui.visible = false
+		bagUi.openBag(playerInventory)
+		isBagOpen = true
+		hotBarUi.visible = false
 
 # ==================== 快捷栏 ====================
-func _get_selected_item() -> ItemData:
-	var idx = hot_bar_ui.selected_index
-	var slot = hot_bar_ui.hot_bar_inventory.slots[idx]
-	return slot.item if slot and slot.item else null
+func _getSelectedItem() -> ItemData:
+	if not hotBarUi or not hotBarUi.hotBarInventory:
+		return null
+	var index = hotBarUi.selectedIndex
+	return hotBarUi.hotBarInventory.getItemAt(index)
 
 # ==================== 种植 ====================
-func _try_plant(grid_pos: Vector2i):
-	if farm_manager.has_crop(grid_pos):
+func _tryPlant(gridPosition: Vector2i):
+	if not farmManager or not playerInventory:
+		return
+	if farmManager.hasCrop(gridPosition):
 		return
 
-	var item = _get_selected_item()
-	if not item or not item.plant_data:
-		_update_seed_selected_state()
+	var item = _getSelectedItem()
+	if not item or not item.plantData:
+		_updateSeedSelectedState()
 		return
 
-	if farm_manager.plant_crop(grid_pos, item.plant_data):
-		hot_bar_ui.hot_bar_inventory.use_item(hot_bar_ui.selected_index)
-		if highlight_layer:
-			highlight_layer.clear()
-		_update_seed_selected_state()
+	if farmManager.plantCrop(gridPosition, item.plantData):
+		if hotBarUi and hotBarUi.hotBarInventory:
+			hotBarUi.hotBarInventory.useItem(hotBarUi.selectedIndex)
+		# 种子用完后 _updateSeedSelectedState 会清空高亮和种植状态
+		_updateSeedSelectedState()
 
 # ==================== 移动 ====================
 func _physics_process(_delta: float) -> void:
-	movement_loop()
-	if is_seed_selected:
-		_update_highlight()
+	_movementLoop()
+	if isSeedSelected:
+		var currentGrid = _getPlayerGrid()
+		if currentGrid != _lastRangePlayerGrid:
+			_lastRangePlayerGrid = currentGrid
+			_refreshRangeHighlight()
+		_updateHighlight()
 
-func movement_loop() -> void:
-	move_direction.x = int(Input.is_action_pressed("walk_right")) - int(Input.is_action_pressed("walk_left"))
-	move_direction.y = (int(Input.is_action_pressed("walk_down")) - int(Input.is_action_pressed("walk_up"))) / float(2)
-	set_velocity(move_direction.normalized() * speed)
+func _movementLoop() -> void:
+	moveDirection.x = int(Input.is_action_pressed("walk_right")) - int(Input.is_action_pressed("walk_left"))
+	moveDirection.y = (int(Input.is_action_pressed("walk_down")) - int(Input.is_action_pressed("walk_up"))) / float(2)
+	set_velocity(moveDirection.normalized() * speed)
 	move_and_slide()
-	_update_move_animation()
+	_updateMoveAnimation()

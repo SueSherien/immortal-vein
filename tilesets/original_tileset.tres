@@ -1,6 +1,7 @@
 [gd_resource type="TileSet" format=3 uid="uid://bofdj3yfnf0ug"]
 
 [ext_resource type="Texture2D" uid="uid://c1q8vidwjh6bs" path="res://assets/tilesets/hightlight_tile.png" id="1_c52w3"]
+[ext_resource type="Texture2D" uid="uid://s7vcu7h78isw" path="res://assets/tilesets/hightlight2_tile.png" id="2_h7h35"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_hlbi2"]
 texture = ExtResource("1_c52w3")
@@ -9,30 +10,23 @@ texture_region_size = Vector2i(32, 16)
 0:0/0/terrain_set = 0
 0:0/0/terrain = 0
 0:0/0/terrains_peering_bit/right_corner = 0
-0:0/0/terrains_peering_bit/bottom_right_side = 0
 0:0/0/terrains_peering_bit/bottom_corner = 0
-0:0/0/terrains_peering_bit/bottom_left_side = 0
 0:0/0/terrains_peering_bit/left_corner = 0
-0:0/0/terrains_peering_bit/top_left_side = 0
 0:0/0/terrains_peering_bit/top_corner = 0
-0:0/0/terrains_peering_bit/top_right_side = 0
-1:0/0 = 0
-1:0/0/terrain_set = 0
-1:0/0/terrain = 0
-1:0/0/terrains_peering_bit/right_corner = 0
-1:0/0/terrains_peering_bit/bottom_right_side = 0
-1:0/0/terrains_peering_bit/bottom_corner = 0
-1:0/0/terrains_peering_bit/bottom_left_side = 0
-1:0/0/terrains_peering_bit/left_corner = 0
-1:0/0/terrains_peering_bit/top_left_side = 0
-1:0/0/terrains_peering_bit/top_corner = 0
-1:0/0/terrains_peering_bit/top_right_side = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_80e72"]
+texture = ExtResource("2_h7h35")
+texture_region_size = Vector2i(32, 16)
+0:0/0 = 0
 
 [resource]
 tile_shape = 1
 tile_size = Vector2i(32, 16)
 physics_layer_0/collision_layer = 1
-terrain_set_0/mode = 0
-terrain_set_0/terrain_0/name = "Highlight"
+terrain_set_0/mode = 1
+terrain_set_0/terrain_0/name = "Highlight1"
 terrain_set_0/terrain_0/color = Color(0.5, 0.34375, 0.25, 1)
+terrain_set_0/terrain_1/name = "Highlight2"
+terrain_set_0/terrain_1/color = Color(0.5, 0.4375, 0.25, 1)
+sources/1 = SubResource("TileSetAtlasSource_80e72")
 sources/0 = SubResource("TileSetAtlasSource_hlbi2")

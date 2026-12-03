@@ -1,21 +1,21 @@
-# Crop.gd
+# crop.gd
+# 作物节点 - 底部中心对齐显示阶段贴图
 extends Node2D
+
+const TILE_HEIGHT: float = 16.0
 
 @onready var sprite: Sprite2D = $Sprite
 
-# 存储作物数据引用
-var grid_position: Vector2i
-var crop_data: FarmManager.CropData
+var gridPosition: Vector2i
+var cropData: FarmManager.CropData
 
-func _ready():
-	# 可添加动画或交互效果
-	pass
+# 设置阶段贴图，自动底部中心对齐（宽度靠 Sprite2D.centered 天然居中）
+# extraYOffset 仅用于美术微调（正数下移，负数上移）
+func setStageTexture(texture: Texture2D, extraYOffset: float = 0.0):
+	if not sprite or not texture:
+		return
+	sprite.texture = texture
+	sprite.position.y = (TILE_HEIGHT - texture.get_height()) / 2.0 + extraYOffset
 
-# 更新作物贴图
-func update_texture(new_texture: Texture2D):
-	if sprite:
-		sprite.texture = new_texture
-
-# 获取世界坐标对应的格子位置（由FarmManager设置）
-func set_grid_position(pos: Vector2i):
-	grid_position = pos
+func setGridPosition(position: Vector2i):
+	gridPosition = position

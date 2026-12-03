@@ -1,178 +1,216 @@
 # bag_ui.gd
-# 背包UI - 管理背包的显示和交互
+# 背包 UI - 显示 60 个 Slot（前 10 快捷栏 + 后 50 背包），鼠标交互通过 Inventory API
 extends Control
 
-@onready var hot_slot_container: HBoxContainer = $HotBarPanel/MarginContainer/HotSlotContainer
-@onready var bag_slot_container: GridContainer = $BagPanel/MarginContainer/BagSlotContainer
-@onready var bag_slots: Array = $HotBarPanel/MarginContainer/HotSlotContainer.get_children() + $BagPanel/MarginContainer/BagSlotContainer.get_children()
-@onready var slotitem_ = preload("res://ui/slots/slot_item.tscn")
+signal bagClosed
 
-var bag_inventory: Inventory
-var mouse_item: SlotItem = null
+@onready var hotSlotContainer: HBoxContainer = $HotBarPanel/MarginContainer/HotSlotContainer
+@onready var bagSlotContainer: GridContainer = $BagPanel/MarginContainer/BagSlotContainer
+@onready var allSlots: Array = $HotBarPanel/MarginContainer/HotSlotContainer.get_children() + $BagPanel/MarginContainer/BagSlotContainer.get_children()
+@onready var slotItemScene: PackedScene = preload("res://ui/slots/slot_item.tscn")
 
-# ==================== 信号 ====================
-signal bag_closed  # 新增：背包关闭信号
+var bagInventory: Inventory
+var mouseHeldItem: SlotItem = null
 
 # ==================== 生命周期 ====================
 func _ready():
-	connect_signal()
-	close_bag()
-	for i in range(bag_slots.size()):
-		bag_slots[i].slot_index = i
+	_connectSlotSignals()
+	closeBag()
+	for i in range(allSlots.size()):
+		allSlots[i].slotIndex = i
 
-func connect_signal():
-	for slot_button in bag_slots:
-		slot_button.mouse_button_left_press.connect(mouse_left_slot_button.bind(slot_button))
-		slot_button.mouse_button_right_press.connect(mouse_right_slot_button.bind(slot_button))
+func _process(_delta):
+	# 每帧同步手持物品位置，彻底解决漂移
+	if mouseHeldItem and is_instance_valid(mouseHeldItem):
+		mouseHeldItem.global_position = get_global_mouse_position()
 
-# ==================== 背包更新 ====================
-func bag_update():
-	if bag_inventory.slots.size() != bag_slots.size():
+func _connectSlotSignals():
+	for slotButton in allSlots:
+		slotButton.mouseLeftPressed.connect(_onSlotLeftPressed)
+		slotButton.mouseRightPressed.connect(_onSlotRightPressed)
+
+# ==================== 刷新 ====================
+func refreshBag():
+	if not bagInventory:
 		return
-	
-	for i in range(bag_slots.size()):
-		var inventory_slots: Slot = bag_inventory.slots[i]
-		
-		if not inventory_slots or not inventory_slots.item:
-			bag_slots[i].clear_slot()
-			continue
-		
-		var slot_item: SlotItem = bag_slots[i].slot_button_slot_item
-		if not slot_item:
-			slot_item = slotitem_.instantiate()
-			bag_slots[i].insert(slot_item)
-		
-		slot_item.slot_ = inventory_slots
-		slot_item.slot_item_update()
 
-func set_player_inventory(player_inventory: Inventory):
-	bag_inventory = player_inventory
-	if bag_inventory:
-		bag_update()
+	bagInventory.ensureSlotCount(allSlots.size())
+	bagInventory.sanitizeSlots()
 
-func open_bag(player_inventory: Inventory):
-	set_player_inventory(player_inventory)
-	
-	if bag_inventory.inventory_update.is_connected(bag_update):
-		bag_inventory.inventory_update.disconnect(bag_update)
-	bag_inventory.inventory_update.connect(bag_update)
-	
-	for slot_button in bag_slots:
-		slot_button.slot_inventory = bag_inventory
-	
+	for i in range(allSlots.size()):
+		var slot: Slot = bagInventory.getSlot(i)
+		allSlots[i].displaySlot(slot)
+
+func setPlayerInventory(playerInventory: Inventory):
+	bagInventory = playerInventory
+	if bagInventory:
+		refreshBag()
+
+func openBag(playerInventory: Inventory):
+	setPlayerInventory(playerInventory)
+
+	if not bagInventory:
+		return
+
+	if bagInventory.inventoryUpdated.is_connected(refreshBag):
+		bagInventory.inventoryUpdated.disconnect(refreshBag)
+	bagInventory.inventoryUpdated.connect(refreshBag)
+
+	bagInventory.ensureSlotCount(allSlots.size())
+	bagInventory.sanitizeSlots()
+
+	refreshBag()
 	show()
 
-func close_bag():
+func closeBag():
 	hide()
-	bag_closed.emit()  # 发送背包关闭信号
-	
-# ==================== 鼠标交互 ====================
-func mouse_left_slot_button(slot_button):
-	if slot_button.is_empty() and mouse_item:
-		insert_item_in_slot(slot_button)
-	elif not slot_button.is_empty() and not mouse_item:
-		take_item_from_slot(slot_button)
-	elif not slot_button.is_empty() and mouse_item:
-		if slot_button.slot_button_slot_item.slot_.item.item_id != mouse_item.slot_.item.item_id:
-			swap_items(slot_button)
-		elif slot_button.slot_button_slot_item.slot_.item.max_stack == 1:
-			swap_items(slot_button)
-		else:
-			stack_items(slot_button)
+	bagClosed.emit()
 
-func mouse_right_slot_button(slot_button):
-	if not slot_button.is_empty() and mouse_item:
-		if slot_button.slot_button_slot_item.slot_.item.item_id != mouse_item.slot_.item.item_id:
-			swap_items(slot_button)
+# ==================== 鼠标交互 ====================
+func _onSlotLeftPressed(slotIndex: int):
+	if not bagInventory:
+		return
+
+	var slot = bagInventory.getSlot(slotIndex)
+	var slotEmpty = slot == null or slot.isEmpty()
+
+	if slotEmpty and mouseHeldItem:
+		_placeHeldItemToSlot(slotIndex)
+	elif not slotEmpty and not mouseHeldItem:
+		_takeItemFromSlot(slotIndex)
+	elif not slotEmpty and mouseHeldItem:
+		var slotItem = slot.item
+		var heldItem = mouseHeldItem.slotData.item
+		if slotItem.itemId != heldItem.itemId:
+			_swapWithSlot(slotIndex)
+		elif slotItem.maxStack == 1:
+			_swapWithSlot(slotIndex)
 		else:
-			put_one_item_to_slot(slot_button)
-	elif not slot_button.is_empty() and not mouse_item:
-		take_half_items(slot_button)
-	elif slot_button.is_empty() and mouse_item:
-		put_one_item_to_slot(slot_button)
+			_stackToSlot(slotIndex)
+
+func _onSlotRightPressed(slotIndex: int):
+	if not bagInventory:
+		return
+
+	var slot = bagInventory.getSlot(slotIndex)
+	var slotEmpty = slot == null or slot.isEmpty()
+
+	if not slotEmpty and mouseHeldItem:
+		var slotItem = slot.item
+		var heldItem = mouseHeldItem.slotData.item
+		if slotItem.itemId != heldItem.itemId:
+			_swapWithSlot(slotIndex)
+		else:
+			_putOneToSlot(slotIndex)
+	elif not slotEmpty and not mouseHeldItem:
+		_takeHalfFromSlot(slotIndex)
+	elif slotEmpty and mouseHeldItem:
+		_putOneToSlot(slotIndex)
 
 # ==================== 物品操作 ====================
-func put_one_item_to_slot(slot_button):
-	var success = slot_button.put_one_item(mouse_item.slot_)
-	if success:
-		if mouse_item.slot_.count <= 0:
-			remove_child(mouse_item)
-			mouse_item.queue_free()
-			mouse_item = null
-		else:
-			mouse_item.slot_item_update()
-		bag_inventory.inventory_update.emit()
+func _placeHeldItemToSlot(slotIndex: int):
+	var held = mouseHeldItem.slotData
+	bagInventory.setSlot(slotIndex, held.item, held.count)
+	_clearHeldItem()
 
-func take_half_items(slot_button):
-	if slot_button.slot_button_slot_item.slot_.count == 1:
-		take_item_from_slot(slot_button)
+func _takeItemFromSlot(slotIndex: int):
+	var slot = bagInventory.getSlot(slotIndex)
+	if not slot or slot.isEmpty():
 		return
-	
-	var original_item: SlotItem = slot_button.slot_button_slot_item
-	var original_count = original_item.slot_.count
-	var take_count = ceil(original_count / 2.0)
-	
-	var new_item = slotitem_.instantiate()
-	var new_slot = Slot.new()
-	new_slot.item = original_item.slot_.item
-	new_slot.count = take_count
-	new_item.slot_ = new_slot
-	
-	original_item.slot_.count = original_count - take_count
-	
-	mouse_item = new_item
-	add_child(mouse_item)
-	item_follow_mouse()
-	
-	original_item.slot_item_update()
-	mouse_item.slot_item_update()
-	bag_inventory.inventory_update.emit()
 
-func take_item_from_slot(slot_button):
-	mouse_item = slot_button.take_item()
-	if mouse_item:
-		add_child(mouse_item)
-		item_follow_mouse()
+	var item = slot.item
+	var count = slot.count
+	bagInventory.clearSlot(slotIndex)
 
-func item_follow_mouse():
-	if not mouse_item:
+	mouseHeldItem = _createHeldItem(item, count)
+
+func _takeHalfFromSlot(slotIndex: int):
+	var slot = bagInventory.getSlot(slotIndex)
+	if not slot or slot.isEmpty():
 		return
-	mouse_item.global_position = get_global_mouse_position()
 
-func _input(event: InputEvent) -> void:
-	item_follow_mouse()
-
-func insert_item_in_slot(slot_button):
-	var item_ = mouse_item
-	remove_child(mouse_item)
-	mouse_item = null
-	slot_button.insert(item_)
-
-func swap_items(slot_button):
-	var one_item = slot_button.take_item()
-	insert_item_in_slot(slot_button)
-	mouse_item = one_item
-	add_child(mouse_item)
-	item_follow_mouse()
-
-func stack_items(slot_button):
-	var one_item: SlotItem = slot_button.slot_button_slot_item
-	var max_stack_count = one_item.slot_.item.max_stack
-	var total_count = one_item.slot_.count + mouse_item.slot_.count
-	
-	if one_item.slot_.count == max_stack_count:
+	if slot.count == 1:
+		_takeItemFromSlot(slotIndex)
 		return
-	
-	if total_count <= max_stack_count:
-		one_item.slot_.count = total_count
-		remove_child(mouse_item)
-		mouse_item.queue_free()
-		mouse_item = null
+
+	var item = slot.item
+	var originalCount = slot.count
+	var takeCount = int(ceil(originalCount / 2.0))
+
+	bagInventory.setSlot(slotIndex, item, originalCount - takeCount)
+	mouseHeldItem = _createHeldItem(item, takeCount)
+
+func _putOneToSlot(slotIndex: int):
+	if not mouseHeldItem:
+		return
+
+	var slot = bagInventory.getSlot(slotIndex)
+	var held = mouseHeldItem.slotData
+
+	if slot == null or slot.isEmpty():
+		bagInventory.setSlot(slotIndex, held.item, 1)
 	else:
-		one_item.slot_.count = max_stack_count
-		mouse_item.slot_.count = total_count - max_stack_count
-	
-	one_item.slot_item_update()
-	if mouse_item:
-		mouse_item.slot_item_update()
-	bag_inventory.inventory_update.emit()
+		if slot.item.itemId != held.item.itemId or slot.count >= slot.item.maxStack:
+			return
+		bagInventory.setSlot(slotIndex, slot.item, slot.count + 1)
+
+	held.count -= 1
+	if held.count <= 0:
+		_clearHeldItem()
+	else:
+		mouseHeldItem.updateDisplay()
+
+func _swapWithSlot(slotIndex: int):
+	var slot = bagInventory.getSlot(slotIndex)
+	if not slot:
+		return
+
+	var slotItem = slot.item
+	var slotCount = slot.count
+	var held = mouseHeldItem.slotData
+
+	bagInventory.setSlot(slotIndex, held.item, held.count)
+	mouseHeldItem.slotData.item = slotItem
+	mouseHeldItem.slotData.count = slotCount
+	mouseHeldItem.updateDisplay()
+
+func _stackToSlot(slotIndex: int):
+	var slot = bagInventory.getSlot(slotIndex)
+	if not slot or not mouseHeldItem:
+		return
+
+	var held = mouseHeldItem.slotData
+	var maxStack = slot.item.maxStack
+	var total = slot.count + held.count
+
+	if total <= maxStack:
+		bagInventory.setSlot(slotIndex, slot.item, total)
+		_clearHeldItem()
+	else:
+		bagInventory.setSlot(slotIndex, slot.item, maxStack)
+		held.count = total - maxStack
+		mouseHeldItem.updateDisplay()
+
+# ==================== 手持物品管理 ====================
+func _createHeldItem(item: ItemData, count: int) -> SlotItem:
+	var itemNode = slotItemScene.instantiate()
+	var heldSlot = Slot.new()
+	heldSlot.item = item
+	heldSlot.count = count
+	itemNode.slotData = heldSlot
+	itemNode.top_level = true
+	itemNode.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(itemNode)
+	itemNode.updateDisplay()
+
+	# 立即定位一次（首次），后续由 _process 每帧同步
+	itemNode.global_position = get_global_mouse_position()
+	itemNode.call_deferred("set_global_position", get_global_mouse_position())
+	return itemNode
+
+func _clearHeldItem():
+	if not mouseHeldItem:
+		return
+	remove_child(mouseHeldItem)
+	mouseHeldItem.queue_free()
+	mouseHeldItem = null

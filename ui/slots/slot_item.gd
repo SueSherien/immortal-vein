@@ -3,21 +3,22 @@
 extends Control
 class_name SlotItem
 
-@onready var item_texture: TextureRect = $ItemTexture
-@onready var amount_label: Label = $AmountLabel
+@onready var itemTexture: TextureRect = $ItemTexture
+@onready var amountLabel: Label = $AmountLabel
 
-var slot_: Slot
+var slotData: Slot
 
-# 更新物品显示
-func slot_item_update():
-	if not slot_ or not slot_.item:
+func updateDisplay():
+	if not slotData or not slotData.item:
+		itemTexture.visible = false
+		amountLabel.visible = false
 		return
-	
-	item_texture.visible = true
-	item_texture.texture = slot_.item.item_texture
-	
-	if slot_.count > 1:
-		amount_label.visible = true
-		amount_label.text = str(slot_.count)
+
+	itemTexture.visible = true
+	itemTexture.texture = slotData.item.itemTexture
+
+	if slotData.count > 1:
+		amountLabel.visible = true
+		amountLabel.text = str(slotData.count)
 	else:
-		amount_label.visible = false
+		amountLabel.visible = false

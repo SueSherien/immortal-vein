@@ -1,116 +1,104 @@
 # harvest_prompt.gd
-# 收获提示UI - 当玩家靠近成熟作物时显示
-# 适配：War3TileMapLayer（4 子层包装节点）
+# 收获提示 UI - 玩家靠近成熟作物时显示提示
 extends Control
 
-# ==================== 节点引用 ====================
 @onready var panel: Panel = $Panel
 @onready var label: Label = $Panel/Label
 
-# ==================== 状态 ====================
-var target_pos: Vector2i = Vector2i(-1, -1)
-# 坐标参考子层（来自 FarmManager）
-var reference_layer: TileMapLayer = null
+var targetPosition: Vector2i = Vector2i(-1, -1)
+var referenceLayer: TileMapLayer = null
 var player: Player = null
-var farm_manager: FarmManager = null
+var farmManager: FarmManager = null
 
-var detection_range: int = 1
-var is_harvesting: bool = false
+var detectionRange: int = 1
+var isHarvesting: bool = false
 
 # ==================== 生命周期 ====================
 func _ready():
 	visible = false
-	call_deferred("_deferred_setup")
+	call_deferred("_deferredSetup")
 
-func _deferred_setup():
+func _deferredSetup():
 	await get_tree().process_frame
-	_setup_references()
+	_setupReferences()
 
-func _setup_references():
+func _setupReferences():
 	var root = get_tree().current_scene
 	if not root:
 		root = get_tree().root
 
-	# --- 获取 FarmManager（自动加载）---
-	farm_manager = FarmManager
-	if not farm_manager:
-		push_error("HarvestPrompt: 找不到 FarmManager！")
+	farmManager = FarmManager
+	if not farmManager:
 		return
 
-	# 等 FarmManager 完成初始化
-	if farm_manager.reference_layer == null:
-		# 再等一帧
+	if farmManager.referenceLayer == null:
 		await get_tree().process_frame
-	if farm_manager.reference_layer == null:
-		push_error("HarvestPrompt: FarmManager 未完成初始化（reference_layer 为空）")
+	if farmManager.referenceLayer == null:
 		return
 
-	reference_layer = farm_manager.reference_layer
+	referenceLayer = farmManager.referenceLayer
 
-	# --- 获取 Player ---
-	player = _find_player(root)
+	player = _findPlayer(root)
 	if not player:
-		push_error("HarvestPrompt: 找不到 Player！")
 		return
 
-# 递归查找 Player（利用 class_name）
-func _find_player(node: Node) -> Player:
+func _findPlayer(node: Node) -> Player:
 	for child in node.get_children():
 		if child is Player:
 			return child
-		var found = _find_player(child)
+		var found = _findPlayer(child)
 		if found:
 			return found
 	return null
 
 # ==================== 主循环 ====================
 func _process(_delta):
-	if not reference_layer or not player or not farm_manager:
+	if not referenceLayer or not player or not farmManager:
 		return
 
-	var player_grid = reference_layer.local_to_map(player.global_position)
-	var found_pos = _find_mature_crop(player_grid)
+	var playerGrid = referenceLayer.local_to_map(player.global_position)
+	var foundPosition = _findMatureCrop(playerGrid)
 
-	if found_pos != Vector2i(-1, -1):
-		target_pos = found_pos
+	if foundPosition != Vector2i(-1, -1):
+		targetPosition = foundPosition
 		if not visible:
 			visible = true
 
-		var world_pos = reference_layer.map_to_local(target_pos)
-		global_position = world_pos + Vector2(0, -60)
+		var worldPosition = referenceLayer.map_to_local(targetPosition)
+		global_position = worldPosition + Vector2(0, -60)
 
 		if Input.is_action_just_pressed("ui_accept"):
-			_harvest_crop()
+			_harvestCrop()
 	else:
 		if visible:
 			visible = false
-		target_pos = Vector2i(-1, -1)
+		targetPosition = Vector2i(-1, -1)
 
-# ==================== 检测方法 ====================
-func _find_mature_crop(player_grid: Vector2i) -> Vector2i:
-	for dx in range(-detection_range, detection_range + 1):
-		for dy in range(-detection_range, detection_range + 1):
-			var pos = player_grid + Vector2i(dx, dy)
-			if farm_manager.is_crop_mature(pos):
-				return pos
+# ==================== 检测 ====================
+func _findMatureCrop(playerGrid: Vector2i) -> Vector2i:
+	for dx in range(-detectionRange, detectionRange + 1):
+		for dy in range(-detectionRange, detectionRange + 1):
+			var position = playerGrid + Vector2i(dx, dy)
+			if farmManager.isCropMature(position):
+				return position
 	return Vector2i(-1, -1)
 
-# ==================== 收获方法 ====================
-func _harvest_crop():
-	if is_harvesting or target_pos == Vector2i(-1, -1):
+# ==================== 收获 ====================
+func _harvestCrop():
+	if isHarvesting or targetPosition == Vector2i(-1, -1):
 		return
 
-	is_harvesting = true
+	isHarvesting = true
 
-	var harvest_item = farm_manager.harvest_crop(target_pos)
+	var harvestItem = farmManager.harvestCrop(targetPosition)
 
-	if harvest_item:
-		var added = player.player_inventory.add_item(harvest_item, 1)
+	if harvestItem:
+		var added = player.playerInventory.addItem(harvestItem, 1)
 		if added:
 			visible = false
-			target_pos = Vector2i(-1, -1)
+			targetPosition = Vector2i(-1, -1)
 	else:
 		visible = false
-		target_pos = Vector2i(-1, -1)
+		targetPosition = Vector2i(-1, -1)
 
-	is_harvesting = false
+	isHarvesting = false

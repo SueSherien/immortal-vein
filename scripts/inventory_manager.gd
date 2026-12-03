@@ -1,78 +1,130 @@
 # inventory_manager.gd
-# 库存管理器 - 管理玩家的背包和快捷栏
+# 库存管理器 - 唯一数据源，管理 60 个 Slot
 extends Resource
 class_name Inventory
 
-# ==================== 信号 ====================
-signal inventory_update  # 库存变化时触发
+signal inventoryUpdated
 
-# ==================== 数据 ====================
-@export var slots: Array[Slot]  # 所有格子
+const DEFAULT_SLOT_COUNT = 60
 
-# ==================== 基础操作 ====================
-# 移除指定格子的物品
-func remove_slot(slot_: Slot):
-	var index_ = slots.find(slot_)
-	if index_ < 0:
+@export var slots: Array[Slot] = []
+
+# ==================== 初始化 ====================
+# 确保 slots 至少有 requiredSize 个格子（只补不删，不覆盖已有数据）
+func ensureSlotCount(requiredSize: int):
+	if slots == null:
+		slots = []
+	while slots.size() < requiredSize:
+		slots.append(Slot.new())
+
+# 确保所有位置都是有效 Slot（null 位置补空 Slot）
+func sanitizeSlots():
+	if slots == null:
+		slots = []
+	for i in range(slots.size()):
+		if slots[i] == null:
+			slots[i] = Slot.new()
+
+# ==================== 查询 ====================
+func getSlot(index: int) -> Slot:
+	if index < 0 or index >= slots.size():
+		return null
+	return slots[index]
+
+func isEmptyAt(index: int) -> bool:
+	var s = getSlot(index)
+	return s == null or s.isEmpty()
+
+func getItemAt(index: int) -> ItemData:
+	var s = getSlot(index)
+	return s.item if s else null
+
+# ==================== 基础修改（索引统一） ====================
+func clearSlot(index: int):
+	if index < 0 or index >= slots.size():
 		return
-	slots[index_] = Slot.new()
-	inventory_update.emit()
+	slots[index].clear()
+	inventoryUpdated.emit()
 
-# 插入物品到指定格子
-func insert_slot(slot_index: int, slot_: Slot):
-	slots[slot_index] = slot_
-	inventory_update.emit()
+func setSlot(index: int, item: ItemData, count: int):
+	if index < 0 or index >= slots.size():
+		return
+	if item == null or count <= 0:
+		slots[index].clear()
+	else:
+		slots[index].setContent(item, count)
+	inventoryUpdated.emit()
 
-# 清空格子
-func clear_item(clear_index: int):
-	slots[clear_index] = Slot.new()
-	inventory_update.emit()
+# 交换两个格子
+func swapSlots(indexA: int, indexB: int):
+	if indexA == indexB:
+		return
+	if indexA < 0 or indexA >= slots.size() or indexB < 0 or indexB >= slots.size():
+		return
+	var temp = slots[indexA]
+	slots[indexA] = slots[indexB]
+	slots[indexB] = temp
+	inventoryUpdated.emit()
+
+# 减少指定格子数量，返回实际减少量
+func removeItemAt(index: int, amount: int = 1) -> int:
+	if index < 0 or index >= slots.size():
+		return 0
+	var s = slots[index]
+	if s == null or s.isEmpty():
+		return 0
+	var removed = min(amount, s.count)
+	s.count -= removed
+	if s.count <= 0:
+		s.clear()
+	inventoryUpdated.emit()
+	return removed
 
 # ==================== 使用物品 ====================
-# 使用快捷栏指定索引的物品（消耗1个）
-func use_item(use_index: int):
-	if use_index < 0 or use_index >= slots.size() or not slots[use_index].item:
+func useItem(useIndex: int):
+	if useIndex < 0 or useIndex >= slots.size():
 		return
-	
-	var use_slot = slots[use_index]
-	
-	if use_slot.count > 1:
-		use_slot.count -= 1
-		inventory_update.emit()
+	var s = slots[useIndex]
+	if s == null or s.isEmpty():
 		return
-	
-	clear_item(use_index)
+	# 消耗 1 个
+	s.count -= 1
+	if s.count <= 0:
+		s.clear()
+	inventoryUpdated.emit()
 
-# 使用工具（预留）
-func use_tool(use_index: int):
+func useTool(_useIndex: int):
 	pass
 
 # ==================== 添加物品 ====================
-# 添加物品到背包，返回是否成功
-func add_item(item: ItemData, count: int = 1) -> bool:
+# 返回是否完全添加成功
+func addItem(item: ItemData, count: int = 1) -> bool:
+	if item == null or count <= 0:
+		return false
+
+	ensureSlotCount(DEFAULT_SLOT_COUNT)
+
 	var remaining = count
-	
-	# 先找同类堆叠
+
+	# 1. 优先堆叠到已有同类物品
 	for i in range(slots.size()):
-		var slot = slots[i]
-		if slot.item and slot.item.item_id == item.item_id and slot.count < slot.item.max_stack:
-			var add = min(remaining, slot.item.max_stack - slot.count)
-			slot.count += add
+		if remaining <= 0:
+			break
+		var s = slots[i]
+		if s and s.item and s.item.itemId == item.itemId and s.count < s.item.maxStack:
+			var add = min(remaining, s.item.maxStack - s.count)
+			s.count += add
 			remaining -= add
-			if remaining <= 0:
-				inventory_update.emit()
-				return true
-	
-	# 再找空位
+
+	# 2. 再找空位
 	for i in range(slots.size()):
-		if not slots[i].item:
-			var new_slot = Slot.new()
-			new_slot.item = item
-			new_slot.count = remaining
-			slots[i] = new_slot
-			inventory_update.emit()
-			return true
-	
-	# 背包已满
-	inventory_update.emit()
-	return false
+		if remaining <= 0:
+			break
+		var s = slots[i]
+		if s and s.isEmpty():
+			s.item = item
+			s.count = remaining
+			remaining = 0
+
+	inventoryUpdated.emit()
+	return remaining <= 0

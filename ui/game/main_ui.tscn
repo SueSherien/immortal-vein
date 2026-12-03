@@ -657,7 +657,7 @@ offset_bottom = 132.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("2_d7okr")
-theme_type_variation = &"WoodBorderPanel"
+theme_type_variation = &"WoodPanel"
 
 [node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/BagUI/HotBarPanel" unique_id=877661714]
 layout_mode = 2
@@ -711,7 +711,7 @@ offset_bottom = 76.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("2_d7okr")
-theme_type_variation = &"WoodBorderPanel"
+theme_type_variation = &"WoodPanel"
 
 [node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/BagUI/BagPanel" unique_id=1769967949]
 layout_mode = 2
@@ -903,7 +903,7 @@ grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
 theme = ExtResource("2_d7okr")
-theme_type_variation = &"WoodBorderPanel"
+theme_type_variation = &"WoodPanel"
 
 [node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/HotBarUI/PanelContainer" unique_id=333047355]
 layout_mode = 2

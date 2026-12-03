@@ -1,82 +1,53 @@
 # slot_button.gd
-# 背包格子按钮 - 支持鼠标拖拽交互
+# 背包格子按钮 - 纯显示 + 发信号，不直接改数据
 extends Button
 
-signal mouse_button_left_press
-signal mouse_button_right_press
+signal mouseLeftPressed(slotIndex: int)
+signal mouseRightPressed(slotIndex: int)
 
-@onready var slot_background: ColorRect = $SlotBackGround
-@onready var center_container: CenterContainer = $SlotBackGround/CenterContainer
+@onready var slotBackground: ColorRect = $SlotBackGround
+@onready var centerContainer: CenterContainer = $SlotBackGround/CenterContainer
 
-var slot_inventory: Inventory
-var slot_index: int
-var slot_button_slot_item: SlotItem
+var slotIndex: int = -1
+var slotItemNode: SlotItem = null
+
+const SLOT_EMPTY_COLOR = Color(0.961, 0.945, 0.902, 0.0)
+const SLOT_FILLED_COLOR = Color(0.961, 0.945, 0.902, 1.0)
 
 # ==================== 初始化 ====================
 func _ready():
 	button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
-	reset_color()
+	_resetColor()
 
-func reset_color():
-	slot_background.color = Color(0.961, 0.945, 0.902, 0.0)
+func _resetColor():
+	slotBackground.color = SLOT_EMPTY_COLOR
 
-# ==================== 物品插入 ====================
-func insert(SI: SlotItem):
-	slot_button_slot_item = SI
-	slot_background.color = Color(0.961, 0.945, 0.902, 1.0)
-	center_container.add_child(slot_button_slot_item)
-	
-	if not slot_button_slot_item.slot_:
+# ==================== 显示 ====================
+# 用 Slot 数据更新显示（不持有 slotData，只显示）
+func displaySlot(slot: Slot):
+	if not slot or slot.isEmpty():
+		clearDisplay()
 		return
-	slot_inventory.insert_slot(slot_index, slot_button_slot_item.slot_)
 
-# ==================== 物品取出 ====================
-func take_item():
-	var take_item_ = slot_button_slot_item
-	slot_inventory.remove_slot(slot_button_slot_item.slot_)
-	
-	if center_container.get_child_count() != 0:
-		center_container.remove_child(slot_button_slot_item)
-		slot_button_slot_item = null
-	
-	reset_color()
-	return take_item_
+	if not slotItemNode:
+		slotItemNode = preload("res://ui/slots/slot_item.tscn").instantiate()
+		centerContainer.add_child(slotItemNode)
 
-func is_empty():
-	return not slot_button_slot_item
+	slotItemNode.slotData = slot
+	slotItemNode.updateDisplay()
+	slotBackground.color = SLOT_FILLED_COLOR
 
-# ==================== 物品操作 ====================
-func put_one_item(mouse_slot: Slot) -> bool:
-	if is_empty():
-		var new_slot = Slot.new()
-		new_slot.item = mouse_slot.item
-		new_slot.count = 1
-		
-		var new_slot_item = preload("res://ui/slots/slot_item.tscn").instantiate()
-		new_slot_item.slot_ = new_slot
-		insert(new_slot_item)
-		
-		mouse_slot.count -= 1
-		return true
-	else:
-		var existing_slot = slot_button_slot_item.slot_
-		if existing_slot.item.item_id == mouse_slot.item.item_id:
-			if existing_slot.count < existing_slot.item.max_stack:
-				existing_slot.count += 1
-				mouse_slot.count -= 1
-				return true
-	return false
+func clearDisplay():
+	if slotItemNode:
+		centerContainer.remove_child(slotItemNode)
+		slotItemNode.queue_free()
+		slotItemNode = null
+	_resetColor()
 
-func clear_slot():
-	if slot_button_slot_item:
-		center_container.remove_child(slot_button_slot_item)
-		slot_button_slot_item = null
-		reset_color()
-
-# ==================== 输入处理 ====================
+# ==================== 输入 ====================
 func _on_gui_input(event: InputEvent):
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			mouse_button_left_press.emit()
-		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			mouse_button_right_press.emit()
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			mouseLeftPressed.emit(slotIndex)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			mouseRightPressed.emit(slotIndex)

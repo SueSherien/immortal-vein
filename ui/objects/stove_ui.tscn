@@ -2,486 +2,463 @@
 
 [ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="1_wxaxt"]
 [ext_resource type="PackedScene" uid="uid://cqcb23bhpay8d" path="res://ui/slots/slot_button.tscn" id="2_f2tgf"]
-[ext_resource type="Texture2D" uid="uid://wj41vxhwu0v8" path="res://assets/ui/ui2.png" id="2_ox15n"]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_f2tgf"]
-atlas = ExtResource("2_ox15n")
-region = Rect2(47, 86, 42, 70)
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/icon_item_dish.png" id="2_wxaxt"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ox15n"]
-atlas = ExtResource("2_ox15n")
-region = Rect2(93, 86, 66, 26)
+atlas = ExtResource("2_wxaxt")
+region = Rect2(64, 0, 32, 31)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f2tgf"]
+atlas = SubResource("AtlasTexture_ox15n")
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_vyr00"]
-atlas = ExtResource("2_ox15n")
-region = Rect2(147, 65, 18, 18)
+atlas = ExtResource("2_wxaxt")
+region = Rect2(4, 12, 16, 16)
 
 [node name="StoveUi" type="Control" unique_id=443128909]
 layout_mode = 3
 anchors_preset = 0
 
-[node name="RecipeInfo" type="PanelContainer" parent="." unique_id=1883529343]
+[node name="IfoPanel" type="PanelContainer" parent="." unique_id=972244028]
 layout_mode = 0
-offset_left = 422.0
-offset_top = 180.0
-offset_right = 543.0
-offset_bottom = 445.0
+offset_left = 111.0
+offset_top = 20.0
+offset_right = 438.0
+offset_bottom = 85.0
 theme = ExtResource("1_wxaxt")
-theme_type_variation = &"ObjectPanel"
+theme_type_variation = &"PaperPanel"
 
-[node name="Label" type="Label" parent="RecipeInfo" unique_id=1376586693]
+[node name="HBoxContainer" type="HBoxContainer" parent="IfoPanel" unique_id=2097007766]
 layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-text = "菜品属性：
-力量+1"
 
-[node name="TextureRect" type="TextureRect" parent="." unique_id=206330280]
-layout_mode = 0
-offset_left = 93.0
-offset_top = 180.0
-offset_right = 135.0
-offset_bottom = 250.0
+[node name="TextureRect" type="TextureRect" parent="IfoPanel/HBoxContainer" unique_id=2093840379]
+layout_mode = 2
 texture = SubResource("AtlasTexture_f2tgf")
+expand_mode = 2
 
-[node name="Label" type="Label" parent="TextureRect" unique_id=185668931]
-layout_mode = 0
-offset_left = 1.0
-offset_top = 4.0
-offset_right = 41.0
-offset_bottom = 27.0
+[node name="VBoxContainer" type="VBoxContainer" parent="IfoPanel/HBoxContainer" unique_id=1376567756]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="IfoPanel/HBoxContainer/VBoxContainer" unique_id=446473755]
+layout_mode = 2
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 12
-text = "菜谱"
-horizontal_alignment = 1
-vertical_alignment = 1
+text = "名称：新法红烧肉
+属性：
 
-[node name="RecipeInventory" type="Control" parent="." unique_id=1528826793]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
 
-[node name="PanelContainer5" type="PanelContainer" parent="RecipeInventory" unique_id=1038462083]
-layout_mode = 1
-offset_left = 557.0
-offset_top = 66.0
-offset_right = 773.0
-offset_bottom = 180.0
-pivot_offset = Vector2(0, 40)
+
+
+"
+
+[node name="RecipePanel" type="PanelContainer" parent="." unique_id=655220360]
+layout_mode = 0
+offset_left = 449.0
+offset_top = 61.0
+offset_right = 792.0
+offset_bottom = 199.0
 theme = ExtResource("1_wxaxt")
-theme_type_variation = &"RetrievePanel"
+theme_type_variation = &"WoodPanel"
 
-[node name="VBoxContainer" type="VBoxContainer" parent="RecipeInventory/PanelContainer5" unique_id=610275305]
+[node name="MarginContainer" type="MarginContainer" parent="RecipePanel" unique_id=495299660]
 layout_mode = 2
 
-[node name="TextureRect" type="TextureRect" parent="RecipeInventory/PanelContainer5/VBoxContainer" unique_id=63799079]
+[node name="GridContainer" type="GridContainer" parent="RecipePanel/MarginContainer" unique_id=1741376899]
 layout_mode = 2
-texture = SubResource("AtlasTexture_ox15n")
-expand_mode = 5
+theme_override_constants/h_separation = 5
+theme_override_constants/v_separation = 5
+columns = 8
 
-[node name="HBoxContainer" type="HBoxContainer" parent="RecipeInventory/PanelContainer5/VBoxContainer" unique_id=1107652578]
+[node name="SlotButtonControl" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1564156477 instance=ExtResource("2_f2tgf")]
 layout_mode = 2
-size_flags_vertical = 8
+
+[node name="SlotButtonControl2" parent="RecipePanel/MarginContainer/GridContainer" unique_id=485196793 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl3" parent="RecipePanel/MarginContainer/GridContainer" unique_id=751225191 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl4" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1131479562 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl5" parent="RecipePanel/MarginContainer/GridContainer" unique_id=974816197 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl6" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1163340558 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl7" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1275207757 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl8" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1428794116 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl9" parent="RecipePanel/MarginContainer/GridContainer" unique_id=983767447 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl10" parent="RecipePanel/MarginContainer/GridContainer" unique_id=578611927 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl11" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1976204539 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl12" parent="RecipePanel/MarginContainer/GridContainer" unique_id=2006130268 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl13" parent="RecipePanel/MarginContainer/GridContainer" unique_id=405907219 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl14" parent="RecipePanel/MarginContainer/GridContainer" unique_id=642061728 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl15" parent="RecipePanel/MarginContainer/GridContainer" unique_id=736918427 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl16" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1063440035 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl17" parent="RecipePanel/MarginContainer/GridContainer" unique_id=966981518 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl18" parent="RecipePanel/MarginContainer/GridContainer" unique_id=637771913 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl19" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1377557814 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl20" parent="RecipePanel/MarginContainer/GridContainer" unique_id=418019052 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="InventoryPanel" type="PanelContainer" parent="." unique_id=1948556385]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 233.0
+offset_right = 439.0
+offset_bottom = 371.0
+theme = ExtResource("1_wxaxt")
+theme_type_variation = &"WoodPanel"
+
+[node name="MarginContainer" type="MarginContainer" parent="InventoryPanel" unique_id=602497822]
+layout_mode = 2
+
+[node name="GridContainer" type="GridContainer" parent="InventoryPanel/MarginContainer" unique_id=1224055754]
+layout_mode = 2
+theme_override_constants/h_separation = 5
+theme_override_constants/v_separation = 5
+columns = 8
+
+[node name="SlotButtonControl" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=399447600 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl2" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1495177163 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl3" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1027256782 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl4" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1304359213 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl5" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=2104476876 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl6" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1234550963 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl7" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=784740136 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl8" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1826971918 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl9" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1975016682 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl10" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=325464061 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl11" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=274331047 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl12" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1126260217 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl13" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=267019703 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl14" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=199157532 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl15" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=2101748417 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl16" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=708256989 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl17" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1931545572 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl18" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1085379083 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl19" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1407242743 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl20" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=924037863 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="CookPanel" type="PanelContainer" parent="." unique_id=962011052]
+layout_mode = 0
+offset_left = 441.0
+offset_top = 235.0
+offset_right = 936.0
+offset_bottom = 411.0
+theme = ExtResource("1_wxaxt")
+theme_type_variation = &"WoodPanel"
+
+[node name="MarginContainer" type="MarginContainer" parent="CookPanel" unique_id=384938435]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CookPanel/MarginContainer" unique_id=950726291]
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=2025847986]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=831568859]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 24
+text = "主"
+
+[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1120265302 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=37454501 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1208690096 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=608632350 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=923709716 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1695989724 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=990533510 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1185509686 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="HBoxContainer2" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=67882]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=1837849476]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 24
+text = "配"
+
+[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=87685177 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=53034073 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=792788374 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=812888945 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=340811863 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=1705284775 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=1999430529 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=633525276 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="HBoxContainer3" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=2102861883]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=514166660]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 24
+text = "味"
+
+[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=294298979 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1729996713 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=877049111 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1464463019 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=204940166 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=77362441 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1886528876 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1575982252 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="HBoxContainer4" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=1427664690]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1364818359]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 24
+text = "杂"
+
+[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1770919124 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1742645550 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=366725355 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=2060144524 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=131846481 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=142742641 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=524450945 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1955933697 instance=ExtResource("2_f2tgf")]
+layout_mode = 2
+
+[node name="SearchPanel" type="PanelContainer" parent="." unique_id=576150433]
+layout_mode = 0
+offset_left = 450.0
+offset_top = 19.0
+offset_right = 788.0
+offset_bottom = 60.0
+theme = ExtResource("1_wxaxt")
+theme_type_variation = &"WoodPanel"
+
+[node name="HBoxContainer" type="HBoxContainer" parent="SearchPanel" unique_id=1691206679]
+layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="Button" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=1475270465]
+[node name="LineEdit" type="LineEdit" parent="SearchPanel/HBoxContainer" unique_id=1241241202]
 layout_mode = 2
-size_flags_vertical = 8
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
+theme_type_variation = &"SearchPanel"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "请输入检索内容......"
+
+[node name="Button" type="Button" parent="SearchPanel/HBoxContainer" unique_id=737137555]
+layout_mode = 2
+theme_type_variation = &"LabelButton"
 icon = SubResource("AtlasTexture_vyr00")
 
-[node name="Button2" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=1366900387]
+[node name="Button2" type="Button" parent="SearchPanel/HBoxContainer" unique_id=65195301]
 layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
+theme_type_variation = &"LabelButton"
 icon = SubResource("AtlasTexture_vyr00")
 
-[node name="Button3" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=296216422]
+[node name="Button3" type="Button" parent="SearchPanel/HBoxContainer" unique_id=607004007]
 layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
+theme_type_variation = &"LabelButton"
 icon = SubResource("AtlasTexture_vyr00")
 
-[node name="Button4" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=104718957]
+[node name="Button4" type="Button" parent="SearchPanel/HBoxContainer" unique_id=788342601]
 layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
+theme_type_variation = &"LabelButton"
 icon = SubResource("AtlasTexture_vyr00")
 
-[node name="Button5" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=1106920620]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button6" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=899169453]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button7" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=1295103139]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button8" type="Button" parent="RecipeInventory/PanelContainer5/VBoxContainer/HBoxContainer" unique_id=1188350498]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="PanelContainer4" type="PanelContainer" parent="RecipeInventory" unique_id=1241544139]
-layout_mode = 0
-offset_left = 554.0
-offset_top = 180.0
-offset_right = 990.0
-offset_bottom = 340.0
-theme = ExtResource("1_wxaxt")
-theme_type_variation = &"ObjectPanel"
-
-[node name="GridContainer" type="GridContainer" parent="RecipeInventory/PanelContainer4" unique_id=1354426374]
-layout_mode = 2
-columns = 10
-
-[node name="SlotButtonControl" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1564156477 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl2" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1936479045 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl3" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1315687433 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl4" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1500473571 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1734454925 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=810407399 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1170054279 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1276949115 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl9" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1417564362 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl10" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1016005283 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl11" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=779091908 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl12" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=257047636 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl13" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=153998843 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl14" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=627060476 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl15" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=231752228 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl16" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=847360168 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl17" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1663145892 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl18" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1630689513 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl19" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=610509662 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl20" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1886666593 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl21" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1143788492 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl22" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=492066747 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl23" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=1304789375 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl24" parent="RecipeInventory/PanelContainer4/GridContainer" unique_id=2070492059 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="RecipeList" type="Control" parent="." unique_id=1212797258]
+[node name="MainControl" type="Control" parent="." unique_id=816060811]
 anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="PanelContainer" type="PanelContainer" parent="RecipeList" unique_id=1604297283]
+[node name="Button" type="Button" parent="MainControl" unique_id=511250413]
 layout_mode = 0
-offset_left = 135.0
-offset_top = 180.0
-offset_right = 411.0
-offset_bottom = 445.0
+offset_left = 811.0
+offset_top = 246.0
+offset_right = 846.0
+offset_bottom = 277.0
 theme = ExtResource("1_wxaxt")
-theme_type_variation = &"ObjectPanel"
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "x5"
 
-[node name="GridContainer" type="GridContainer" parent="RecipeList/PanelContainer" unique_id=1693984612]
-layout_mode = 2
-columns = 6
-
-[node name="SlotButtonControl" parent="RecipeList/PanelContainer/GridContainer" unique_id=1409582514 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl2" parent="RecipeList/PanelContainer/GridContainer" unique_id=2091586110 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl3" parent="RecipeList/PanelContainer/GridContainer" unique_id=332124537 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl4" parent="RecipeList/PanelContainer/GridContainer" unique_id=772805294 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="RecipeList/PanelContainer/GridContainer" unique_id=795123403 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="RecipeList/PanelContainer/GridContainer" unique_id=491689106 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="RecipeList/PanelContainer/GridContainer" unique_id=125164070 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="RecipeList/PanelContainer/GridContainer" unique_id=964693067 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl9" parent="RecipeList/PanelContainer/GridContainer" unique_id=247125245 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl10" parent="RecipeList/PanelContainer/GridContainer" unique_id=375808141 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl11" parent="RecipeList/PanelContainer/GridContainer" unique_id=1164100259 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl12" parent="RecipeList/PanelContainer/GridContainer" unique_id=2001939807 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl13" parent="RecipeList/PanelContainer/GridContainer" unique_id=177935050 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl14" parent="RecipeList/PanelContainer/GridContainer" unique_id=1551305672 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl15" parent="RecipeList/PanelContainer/GridContainer" unique_id=2108137099 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl16" parent="RecipeList/PanelContainer/GridContainer" unique_id=1513375420 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl17" parent="RecipeList/PanelContainer/GridContainer" unique_id=348692982 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl18" parent="RecipeList/PanelContainer/GridContainer" unique_id=1493566290 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl19" parent="RecipeList/PanelContainer/GridContainer" unique_id=445196983 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl20" parent="RecipeList/PanelContainer/GridContainer" unique_id=731298307 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl21" parent="RecipeList/PanelContainer/GridContainer" unique_id=271078532 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl22" parent="RecipeList/PanelContainer/GridContainer" unique_id=447430682 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl23" parent="RecipeList/PanelContainer/GridContainer" unique_id=963240674 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl24" parent="RecipeList/PanelContainer/GridContainer" unique_id=1084483254 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="PanelContainer2" type="PanelContainer" parent="RecipeList" unique_id=853729391]
-layout_mode = 1
-offset_left = 137.0
-offset_top = 66.0
-offset_right = 353.0
-offset_bottom = 180.0
-pivot_offset = Vector2(0, 40)
-theme = ExtResource("1_wxaxt")
-theme_type_variation = &"RetrievePanel"
-
-[node name="VBoxContainer" type="VBoxContainer" parent="RecipeList/PanelContainer2" unique_id=941199735]
-layout_mode = 2
-
-[node name="TextureRect" type="TextureRect" parent="RecipeList/PanelContainer2/VBoxContainer" unique_id=235038333]
-layout_mode = 2
-texture = SubResource("AtlasTexture_ox15n")
-expand_mode = 5
-
-[node name="HBoxContainer" type="HBoxContainer" parent="RecipeList/PanelContainer2/VBoxContainer" unique_id=1209075534]
-layout_mode = 2
-size_flags_vertical = 8
-theme_override_constants/separation = 0
-
-[node name="Button" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=704663720]
-layout_mode = 2
-size_flags_vertical = 8
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button2" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=1516989463]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button3" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=293773838]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button4" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=1168269458]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button5" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=344953477]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button6" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=1297716322]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button7" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=2139152507]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Button8" type="Button" parent="RecipeList/PanelContainer2/VBoxContainer/HBoxContainer" unique_id=1598714391]
-layout_mode = 2
-theme_type_variation = &"RetrieveButton"
-toggle_mode = true
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="Recipe" type="Control" parent="." unique_id=1297580045]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
-
-[node name="PanelContainer" type="PanelContainer" parent="Recipe" unique_id=1750322564]
+[node name="Button2" type="Button" parent="MainControl" unique_id=1858834281]
 layout_mode = 0
-offset_left = 555.0
-offset_top = 384.0
-offset_right = 997.0
-offset_bottom = 673.0
+offset_left = 848.0
+offset_top = 246.0
+offset_right = 884.0
+offset_bottom = 277.0
 theme = ExtResource("1_wxaxt")
-theme_type_variation = &"ObjectPanel"
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "x10"
 
-[node name="GridContainer" type="GridContainer" parent="Recipe/PanelContainer" unique_id=1735010582]
-layout_mode = 2
-columns = 6
-
-[node name="SlotButtonControl" parent="Recipe/PanelContainer/GridContainer" unique_id=1467510005 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl2" parent="Recipe/PanelContainer/GridContainer" unique_id=1556490124 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl3" parent="Recipe/PanelContainer/GridContainer" unique_id=586553412 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl4" parent="Recipe/PanelContainer/GridContainer" unique_id=2029667555 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="Recipe/PanelContainer/GridContainer" unique_id=1535488332 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="Recipe/PanelContainer/GridContainer" unique_id=1980410125 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="Recipe/PanelContainer/GridContainer" unique_id=73322208 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="Recipe/PanelContainer/GridContainer" unique_id=2128514880 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl9" parent="Recipe/PanelContainer/GridContainer" unique_id=270807512 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl10" parent="Recipe/PanelContainer/GridContainer" unique_id=662106892 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl11" parent="Recipe/PanelContainer/GridContainer" unique_id=1531653573 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl12" parent="Recipe/PanelContainer/GridContainer" unique_id=2046071884 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl13" parent="Recipe/PanelContainer/GridContainer" unique_id=1267643814 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl14" parent="Recipe/PanelContainer/GridContainer" unique_id=1089922247 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl15" parent="Recipe/PanelContainer/GridContainer" unique_id=857372679 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl16" parent="Recipe/PanelContainer/GridContainer" unique_id=11442907 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl17" parent="Recipe/PanelContainer/GridContainer" unique_id=1990100308 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl18" parent="Recipe/PanelContainer/GridContainer" unique_id=1356574367 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl19" parent="Recipe/PanelContainer/GridContainer" unique_id=356835489 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl20" parent="Recipe/PanelContainer/GridContainer" unique_id=7679707 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl21" parent="Recipe/PanelContainer/GridContainer" unique_id=634538087 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl22" parent="Recipe/PanelContainer/GridContainer" unique_id=166715703 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl23" parent="Recipe/PanelContainer/GridContainer" unique_id=1839358346 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl24" parent="Recipe/PanelContainer/GridContainer" unique_id=1908281627 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="PanelContainer2" type="PanelContainer" parent="Recipe" unique_id=287440172]
+[node name="Button3" type="Button" parent="MainControl" unique_id=1428155549]
 layout_mode = 0
-offset_left = 556.0
-offset_top = 343.0
-offset_right = 828.0
-offset_bottom = 384.0
-pivot_offset = Vector2(0, 40)
+offset_left = 811.0
+offset_top = 281.0
+offset_right = 883.0
+offset_bottom = 312.0
 theme = ExtResource("1_wxaxt")
-theme_type_variation = &"RetrievePanel"
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "开始制作"
 
-[node name="label" type="Label" parent="Recipe/PanelContainer2" unique_id=999899986]
-layout_mode = 2
-theme_override_font_sizes/font_size = 26
-text = "烹饪"
+[node name="Button4" type="Button" parent="MainControl" unique_id=1785737004]
+layout_mode = 0
+offset_left = 891.0
+offset_top = 281.0
+offset_right = 963.0
+offset_bottom = 312.0
+theme = ExtResource("1_wxaxt")
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "取消制作"
+
+[node name="Button5" type="Button" parent="MainControl" unique_id=242276653]
+layout_mode = 0
+offset_left = 811.0
+offset_top = 316.0
+offset_right = 883.0
+offset_bottom = 347.0
+theme = ExtResource("1_wxaxt")
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "保存菜谱"
+
+[node name="Button6" type="Button" parent="MainControl" unique_id=1003638227]
+layout_mode = 0
+offset_left = 811.0
+offset_top = 352.0
+offset_right = 883.0
+offset_bottom = 383.0
+theme = ExtResource("1_wxaxt")
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "退出灶台"

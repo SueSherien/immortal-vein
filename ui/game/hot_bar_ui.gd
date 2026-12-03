@@ -1,45 +1,55 @@
 # hot_bar_ui.gd
-# 快捷栏UI - 显示快捷栏物品，支持数字键切换
+# 快捷栏 UI - 显示前 10 个 Slot，处理数字键切换
 extends Control
 
-@onready var hot_bar_inventory: Inventory
-@onready var hot_bar_slots: Array = $PanelContainer/MarginContainer/HBoxContainer.get_children()
+signal selectorMoved(newIndex: int)
+
+const HOT_BAR_SLOT_COUNT = 10
+
+@onready var hotBarInventory: Inventory
+@onready var hotBarSlots: Array = $PanelContainer/MarginContainer/HBoxContainer.get_children()
 @onready var selector: TextureRect = $Selector
 
-var selected_index: int = 0
+var selectedIndex: int = 0
 
 # ==================== 初始化 ====================
-func hot_bar_ready():
-	hot_bar_update()
-	hot_bar_inventory.inventory_update.connect(hot_bar_update)
+func hotBarReady():
+	if not hotBarInventory:
+		return
 
-func hot_bar_update():
-	for i in range(hot_bar_slots.size()):
-		var inventory_slot: Slot = hot_bar_inventory.slots[i]
-		hot_bar_slots[i].update_to_slot(inventory_slot)
+	hotBarInventory.ensureSlotCount(HOT_BAR_SLOT_COUNT)
+	hotBarInventory.sanitizeSlots()
+
+	if not hotBarInventory.inventoryUpdated.is_connected(refreshHotBar):
+		hotBarInventory.inventoryUpdated.connect(refreshHotBar)
+
+	refreshHotBar()
+
+func refreshHotBar():
+	if not hotBarInventory:
+		return
+
+	hotBarInventory.ensureSlotCount(hotBarSlots.size())
+
+	for i in range(hotBarSlots.size()):
+		var slot: Slot = hotBarInventory.getSlot(i)
+		hotBarSlots[i].updateToSlot(slot)
 
 # ==================== 选择切换 ====================
-signal selector_moved(new_index)   # 快捷栏选择变化
-func move_selector(new_selector_index: int):
-	if new_selector_index < 0 or new_selector_index >= hot_bar_slots.size():
+func moveSelector(newSelectorIndex: int):
+	if newSelectorIndex < 0 or newSelectorIndex >= hotBarSlots.size():
 		return
-	selected_index = new_selector_index
-	selector.global_position = hot_bar_slots[selected_index].global_position + Vector2(-5, -5)
-	
-	if new_selector_index < 0 or new_selector_index >= hot_bar_slots.size():
-		return
-	selected_index = new_selector_index
-	selector.global_position = hot_bar_slots[selected_index].global_position + Vector2(-5, -5)
-	selector_moved.emit(selected_index)   # 发送信号
-	
-# ==================== 输入处理 ====================
+	selectedIndex = newSelectorIndex
+	selector.global_position = hotBarSlots[selectedIndex].global_position + Vector2(-5, -5)
+	selectorMoved.emit(selectedIndex)
+
+# ==================== 输入 ====================
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or not hotBarInventory:
 		return
-	
+
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		hot_bar_inventory.use_item(selected_index)
-	
+		hotBarInventory.useItem(selectedIndex)
+
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		hot_bar_inventory.use_tool(selected_index)
-# hot_bar_ui.gd（新增信号）
+		hotBarInventory.useTool(selectedIndex)
