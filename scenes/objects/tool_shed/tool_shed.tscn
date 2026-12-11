@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/objects/tool_shed/tool_shed.gd" id="1_shed"]
+[ext_resource type="Texture2D" path="res://assets/objects/tool_shed.png" id="2_tex"]
+[ext_resource type="Theme" path="res://ui/game/game_ui_theme.tres" id="3_theme"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="4_font"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(64, 24)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_interact"]
+radius = 56.0
+
+[node name="ToolShed" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_shed")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+position = Vector2(0, -40)
+texture = ExtResource("2_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -12)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+position = Vector2(0, -24)
+shape = SubResource("CircleShape2D_interact")
+
+[node name="Prompt" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = -80.0
+offset_top = -132.0
+offset_right = 80.0
+offset_bottom = -100.0
+mouse_filter = 2
+theme = ExtResource("3_theme")
+theme_type_variation = &"WoodPanel"
+
+[node name="MarginContainer" type="MarginContainer" parent="Prompt"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Prompt/MarginContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 14
+text = "按空格进入装修编辑"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[connection signal="body_entered" from="InteractArea" to="." method="_on_interact_area_body_entered"]
+[connection signal="body_exited" from="InteractArea" to="." method="_on_interact_area_body_exited"]

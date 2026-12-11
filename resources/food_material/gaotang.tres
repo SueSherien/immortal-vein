@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://b1716yulp5k28"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_q7i5e"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_nrp2r"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mmaag"]
+atlas = ExtResource("1_q7i5e")
+region = Rect2(224, 0, 32, 32)
+
+[resource]
+script = ExtResource("2_nrp2r")
+itemId = 6
+itemName = "高汤"
+itemTexture = SubResource("AtlasTexture_mmaag")
+kind = 5
+value = 3
+metadata/_custom_type_script = "uid://cbffgljbv870t"

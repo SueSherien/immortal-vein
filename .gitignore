@@ -2,6 +2,10 @@
 .godot/
 .nomedia
 
+# Editor crash / autosave leftovers
+*.tmp
+*.tmp.*
+
 # Godot-specific ignores
 .import/
 export.cfg

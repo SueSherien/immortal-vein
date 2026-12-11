@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PlaceableData" format=3 uid="uid://bd62ca0t5puci"]
+
+[ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
+[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="2_tex"]
+[ext_resource type="PackedScene" uid="uid://c24e5t3aeoa0w" path="res://scenes/objects/equipment/operating/counter.tscn" id="3_scene"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
+atlas = ExtResource("2_tex")
+region = Rect2(16, 112, 128, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p4bsh"]
+atlas = ExtResource("2_tex")
+region = Rect2(144, 112, 128, 144)
+
+[resource]
+script = ExtResource("1_data")
+scene = ExtResource("3_scene")
+category = 1
+requiredZone = 2
+footprint = Vector2i(4, 4)
+mirroredTexture = SubResource("AtlasTexture_p4bsh")
+itemId = 103
+itemName = "柜台"
+itemTexture = SubResource("AtlasTexture_icon")

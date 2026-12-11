@@ -97,12 +97,39 @@ func useTool(_useIndex: int):
 	pass
 
 # ==================== 添加物品 ====================
+# slotLimit 用于限制扩容上限：玩家背包用默认 60，储物柜用自身容量
 # 返回是否完全添加成功
-func addItem(item: ItemData, count: int = 1) -> bool:
+func canAddItem(item: ItemData, count: int = 1, slotLimit: int = DEFAULT_SLOT_COUNT) -> bool:
 	if item == null or count <= 0:
 		return false
 
-	ensureSlotCount(DEFAULT_SLOT_COUNT)
+	ensureSlotCount(slotLimit)
+
+	var remaining = count
+
+	# 1. 先计算已有同类物品可堆叠的空间
+	for i in range(slots.size()):
+		if remaining <= 0:
+			break
+		var s = slots[i]
+		if s and s.item and s.item.itemId == item.itemId and s.count < s.item.maxStack:
+			remaining -= mini(remaining, s.item.maxStack - s.count)
+
+	# 2. 再计算空位
+	for i in range(slots.size()):
+		if remaining <= 0:
+			break
+		var s = slots[i]
+		if s and s.isEmpty():
+			remaining = 0
+
+	return remaining <= 0
+
+func addItem(item: ItemData, count: int = 1, slotLimit: int = DEFAULT_SLOT_COUNT) -> bool:
+	if item == null or count <= 0:
+		return false
+
+	ensureSlotCount(slotLimit)
 
 	var remaining = count
 

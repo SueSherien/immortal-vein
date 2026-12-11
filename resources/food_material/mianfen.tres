@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://r6e25nx0iwfw"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_j6jt5"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_c5uel"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mmaag"]
+atlas = ExtResource("1_j6jt5")
+region = Rect2(128, 160, 32, 32)
+
+[resource]
+script = ExtResource("2_c5uel")
+itemId = 13
+itemName = "面粉"
+itemTexture = SubResource("AtlasTexture_mmaag")
+kind = 5
+value = 1
+metadata/_custom_type_script = "uid://cbffgljbv870t"

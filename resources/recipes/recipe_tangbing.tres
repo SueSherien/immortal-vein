@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3 uid="uid://d0ndnlk7wdlas"]
+
+[ext_resource type="Script" uid="uid://b2uxbuj7t4kad" path="res://resources/recipes/recipe_ingredient.gd" id="1_48gmp"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_140aw"]
+[ext_resource type="Resource" uid="uid://r6e25nx0iwfw" path="res://resources/food_material/mianfen.tres" id="3_qbsgu"]
+[ext_resource type="Resource" uid="uid://dl4q4ogsx2vo7" path="res://resources/food_material/shui.tres" id="5_sqft8"]
+[ext_resource type="Resource" uid="uid://bteokv81cvhmt" path="res://resources/food_material/chaihuo.tres" id="6_3s65q"]
+[ext_resource type="Resource" uid="uid://drp8k5w6xgjg1" path="res://resources/dishes/tangbing.tres" id="7_k4ssh"]
+[ext_resource type="Script" uid="uid://cpjli1vavc6ms" path="res://resources/recipes/recipe_data.gd" id="8_djm05"]
+
+[sub_resource type="Resource" id="Resource_6hryn"]
+script = ExtResource("1_48gmp")
+options = Array[ExtResource("2_140aw")]([ExtResource("3_qbsgu")])
+metadata/_custom_type_script = "uid://b2uxbuj7t4kad"
+
+[sub_resource type="Resource" id="Resource_hhhkk"]
+script = ExtResource("1_48gmp")
+options = Array[ExtResource("2_140aw")]([ExtResource("5_sqft8")])
+
+[sub_resource type="Resource" id="Resource_du4wd"]
+script = ExtResource("1_48gmp")
+options = Array[ExtResource("2_140aw")]([ExtResource("6_3s65q")])
+
+[resource]
+script = ExtResource("8_djm05")
+recipeName = "汤饼"
+description = "清水面条"
+encyclopedia = "暂空"
+method = "炖煮"
+tags = Array[String](["肉菜"])
+equipment = "灶台"
+main = Array[ExtResource("1_48gmp")]([SubResource("Resource_6hryn")])
+misc = Array[ExtResource("1_48gmp")]([SubResource("Resource_hhhkk"), SubResource("Resource_du4wd")])
+product = ExtResource("7_k4ssh")
+knownByDefault = true

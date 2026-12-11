@@ -3,17 +3,26 @@
 extends Control
 
 signal bagClosed
+# 把手中整组物品丢到 UI 外的地面
+signal worldDropRequested(item: ItemData, count: int)
+
+const SLOT_SCENE: PackedScene = preload("res://ui/slots/slot_button.tscn")
+const PLAYER_SLOT_COUNT: int = 60
+const HOTBAR_SLOT_COUNT: int = 10
 
 @onready var hotSlotContainer: HBoxContainer = $HotBarPanel/MarginContainer/HotSlotContainer
 @onready var bagSlotContainer: GridContainer = $BagPanel/MarginContainer/BagSlotContainer
-@onready var allSlots: Array = $HotBarPanel/MarginContainer/HotSlotContainer.get_children() + $BagPanel/MarginContainer/BagSlotContainer.get_children()
+@onready var _hotbar_panel: PanelContainer = $HotBarPanel
+@onready var _bag_panel: PanelContainer = $BagPanel
 @onready var slotItemScene: PackedScene = preload("res://ui/slots/slot_item.tscn")
 
+var allSlots: Array = []
 var bagInventory: Inventory
 var mouseHeldItem: SlotItem = null
 
 # ==================== 生命周期 ====================
 func _ready():
+	_ensure_slot_buttons()
 	_connectSlotSignals()
 	closeBag()
 	for i in range(allSlots.size()):
@@ -23,6 +32,14 @@ func _process(_delta):
 	# 每帧同步手持物品位置，彻底解决漂移
 	if mouseHeldItem and is_instance_valid(mouseHeldItem):
 		mouseHeldItem.global_position = get_global_mouse_position()
+
+# 补足背包槽位：前 10 格快捷栏 + 50 格背包 = 与玩家库存的 60 格一致
+func _ensure_slot_buttons() -> void:
+	var bag_count := maxi(0, PLAYER_SLOT_COUNT - HOTBAR_SLOT_COUNT)
+	while bagSlotContainer.get_child_count() < bag_count:
+		var button: Button = SLOT_SCENE.instantiate()
+		bagSlotContainer.add_child(button)
+	allSlots = hotSlotContainer.get_children() + bagSlotContainer.get_children()
 
 func _connectSlotSignals():
 	for slotButton in allSlots:
@@ -63,6 +80,7 @@ func openBag(playerInventory: Inventory):
 	show()
 
 func closeBag():
+	_returnHeldItem()
 	hide()
 	bagClosed.emit()
 
@@ -106,6 +124,22 @@ func _onSlotRightPressed(slotIndex: int):
 		_takeHalfFromSlot(slotIndex)
 	elif slotEmpty and mouseHeldItem:
 		_putOneToSlot(slotIndex)
+
+# 鼠标在 UI 外松开：把手持整组物品丢到地上
+func _unhandled_input(event: InputEvent):
+	if not visible:
+		return
+	if event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_LEFT \
+			and not event.pressed \
+			and mouseHeldItem != null \
+			and not _is_point_over_panels(get_global_mouse_position()):
+		get_viewport().set_input_as_handled()
+		_dropHeldItem()
+
+func _is_point_over_panels(global_point: Vector2) -> bool:
+	return _hotbar_panel.get_global_rect().has_point(global_point) \
+		or _bag_panel.get_global_rect().has_point(global_point)
 
 # ==================== 物品操作 ====================
 func _placeHeldItemToSlot(slotIndex: int):
@@ -207,6 +241,25 @@ func _createHeldItem(item: ItemData, count: int) -> SlotItem:
 	itemNode.global_position = get_global_mouse_position()
 	itemNode.call_deferred("set_global_position", get_global_mouse_position())
 	return itemNode
+
+func _dropHeldItem():
+	if not mouseHeldItem:
+		return
+	var held = mouseHeldItem.slotData
+	var item = held.item
+	var count = held.count
+	_clearHeldItem()
+	worldDropRequested.emit(item, count)
+
+func _returnHeldItem():
+	if not mouseHeldItem:
+		return
+	var held = mouseHeldItem.slotData
+	if bagInventory and bagInventory.canAddItem(held.item, held.count):
+		bagInventory.addItem(held.item, held.count)
+	else:
+		worldDropRequested.emit(held.item, held.count)
+	_clearHeldItem()
 
 func _clearHeldItem():
 	if not mouseHeldItem:

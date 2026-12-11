@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PlaceableData" format=3 uid="uid://c8c5pe15th82a"]
+
+[ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
+[ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_mpxv4"]
+[ext_resource type="PackedScene" uid="uid://vs2yph218pq2" path="res://scenes/objects/equipment/operating/chair.tscn" id="3_scene"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
+atlas = ExtResource("1_mpxv4")
+region = Rect2(16, 176, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mirror"]
+atlas = ExtResource("1_mpxv4")
+region = Rect2(64, 176, 48, 48)
+
+[resource]
+script = ExtResource("1_data")
+scene = ExtResource("3_scene")
+category = 1
+requiredZone = 2
+role = 2
+footprint = Vector2i(2, 1)
+mirroredTexture = SubResource("AtlasTexture_mirror")
+itemId = 105
+itemName = "椅子"
+itemTexture = SubResource("AtlasTexture_icon")

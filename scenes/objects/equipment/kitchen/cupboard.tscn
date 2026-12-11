@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://b6k38cnuqc1ju"]
+
+[ext_resource type="Script" uid="uid://b8601ngjcbvyf" path="res://scenes/objects/equipment/kitchen/storage_cabinet.gd" id="0_script"]
+[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="1_8qahl"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kcvp1"]
+atlas = ExtResource("1_8qahl")
+region = Rect2(16, 0, 48, 112)
+
+[node name="Cupboard" type="StaticBody2D" unique_id=574749880]
+script = ExtResource("0_script")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1785520703]
+texture = SubResource("AtlasTexture_kcvp1")
+offset = Vector2(0, -20)
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=122129531]
+position = Vector2(0, -19)
+polygon = PackedVector2Array(9, 51, 25, 39, -9, 21, -22, 29, -22, 35)

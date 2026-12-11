@@ -78,7 +78,9 @@ func _endDay():
 
 # ==================== 存档 ====================
 func saveGame():
-	pass
+	# 作物数据由 FarmManager 单独持久化
+	if is_instance_valid(FarmManager):
+		FarmManager.save_crops()
 
 # ==================== 调试功能 ====================
 func skip4Steps():

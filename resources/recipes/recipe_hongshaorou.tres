@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3 uid="uid://cgn603ebueo8c"]
+
+[ext_resource type="Script" uid="uid://b2uxbuj7t4kad" path="res://resources/recipes/recipe_ingredient.gd" id="1_uaml1"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_1i4mv"]
+[ext_resource type="Resource" uid="uid://mbkcxn8gcxea" path="res://resources/food_material/zhurou.tres" id="3_5ooto"]
+[ext_resource type="Resource" uid="uid://cvcmcurgs7rra" path="res://resources/food_material/wuhuarou.tres" id="4_ru61c"]
+[ext_resource type="Resource" uid="uid://dl4q4ogsx2vo7" path="res://resources/food_material/shui.tres" id="5_cf17l"]
+[ext_resource type="Resource" uid="uid://bteokv81cvhmt" path="res://resources/food_material/chaihuo.tres" id="6_dqhah"]
+[ext_resource type="Resource" uid="uid://dur4o6k8rcjw6" path="res://resources/dishes/hongshaorou.tres" id="7_uaml1"]
+[ext_resource type="Script" uid="uid://cpjli1vavc6ms" path="res://resources/recipes/recipe_data.gd" id="8_00tvv"]
+[ext_resource type="Resource" uid="uid://ds37l8566vrni" path="res://resources/food_material/jiangyou.tres" id="9_lb0fd"]
+[ext_resource type="Resource" uid="uid://p0ynpfksrb0b" path="res://resources/food_material/tang.tres" id="10_6wht7"]
+[ext_resource type="Resource" uid="uid://b1716yulp5k28" path="res://resources/food_material/gaotang.tres" id="11_8rmbm"]
+[ext_resource type="Resource" uid="uid://b8rfgdx31byvu" path="res://resources/food_material/cong.tres" id="12_jo2ak"]
+[ext_resource type="Resource" uid="uid://dq31ulxurnkff" path="res://resources/food_material/jiang.tres" id="13_irn0g"]
+
+[sub_resource type="Resource" id="Resource_8b3ub"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("3_5ooto"), ExtResource("4_ru61c")])
+count = 2
+
+[sub_resource type="Resource" id="Resource_hhhkk"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("5_cf17l")])
+
+[sub_resource type="Resource" id="Resource_du4wd"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("6_dqhah")])
+
+[sub_resource type="Resource" id="Resource_llt2j"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("9_lb0fd")])
+
+[sub_resource type="Resource" id="Resource_xuen8"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("10_6wht7")])
+
+[sub_resource type="Resource" id="Resource_upa03"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("11_8rmbm")])
+
+[sub_resource type="Resource" id="Resource_05hof"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("12_jo2ak")])
+
+[sub_resource type="Resource" id="Resource_a11mu"]
+script = ExtResource("1_uaml1")
+options = Array[ExtResource("2_1i4mv")]([ExtResource("13_irn0g")])
+
+[resource]
+script = ExtResource("8_00tvv")
+recipeName = "新法红烧肉"
+description = "甜咸味美的经典炖肉"
+encyclopedia = "暂空"
+method = "炖煮"
+tags = Array[String](["肉菜"])
+main = Array[ExtResource("1_uaml1")]([SubResource("Resource_8b3ub")])
+side = Array[ExtResource("1_uaml1")]([SubResource("Resource_05hof"), SubResource("Resource_a11mu")])
+seasoning = Array[ExtResource("1_uaml1")]([SubResource("Resource_llt2j"), SubResource("Resource_xuen8"), SubResource("Resource_upa03")])
+misc = Array[ExtResource("1_uaml1")]([SubResource("Resource_hhhkk"), SubResource("Resource_du4wd")])
+product = ExtResource("7_uaml1")
+knownByDefault = true

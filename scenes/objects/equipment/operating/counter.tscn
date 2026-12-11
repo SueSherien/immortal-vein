@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://c24e5t3aeoa0w"]
+
+[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="1_cudmd"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g81lp"]
+atlas = ExtResource("1_cudmd")
+region = Rect2(16, 112, 128, 144)
+
+[node name="Counter" type="StaticBody2D" unique_id=160510761]
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1159411708]
+texture = SubResource("AtlasTexture_g81lp")
+offset = Vector2(0, -20)
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=1328875520]
+position = Vector2(0, -19)
+polygon = PackedVector2Array(7, 74, 72, 39, -2, 0, -56, 25, -56, 41)

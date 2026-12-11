@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://ds37l8566vrni"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_5lqxj"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_qwnw4"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mmaag"]
+atlas = ExtResource("1_5lqxj")
+region = Rect2(160, 192, 32, 32)
+
+[resource]
+script = ExtResource("2_qwnw4")
+itemId = 4
+itemName = "酱油"
+itemTexture = SubResource("AtlasTexture_mmaag")
+kind = 5
+value = 2
+metadata/_custom_type_script = "uid://cbffgljbv870t"

@@ -1,0 +1,1226 @@
+# inside_inn.gd
+# 客栈内部场景协调器
+# 两种模式（由 SceneRouter.inn_mode 决定）：
+#   EDIT  - 装修编辑：没有角色，WASD 移动视角，鼠标左键连续铺地板/墙/区域/装备，右键连续拆除
+#   VISIT - 拜访：操控角色在客栈内走动，靠近灶台 / 储物柜按空格交互，踩红色入口返回主地图
+# 地板 / 区域 / 墙体分别绘制在 TileMap 下的对应 TileMapLayer 上，装备放在 Objects 节点下。
+extends Node2D
+
+const SPAWN_CELL: Vector2i = Vector2i(6, 0)
+const ENTRANCE_COOLDOWN: float = 0.8
+const EDIT_CAMERA_SPEED: float = 520.0
+const INTERACT_RANGE: float = 56.0
+const DROP_DIRECTIONS: Array[Vector2i] = [
+	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
+]
+
+# 地形 ID（custom_tilesets.tres）
+const FLOOR_TERRAIN_WOOD: int = 4
+const FLOOR_TERRAIN_STONE: int = 7
+const TERRAIN_SET: int = 0
+
+# 地板笔刷固定 2×2，并按默认地板的角对齐；拖拽时步进也是 2 格。
+const FLOOR_BRUSH_SIZE: int = 2
+
+# 墙体图集（original_tileset.tres）：source 2 = 高墙，source 3 = 矮墙。
+# 墙瓦片区域为 32×128，绘制时底边对齐格子底顶点。
+const WALL_TILE_SET: TileSet = preload("res://tilesets/original_tileset.tres")
+const WALL_TEXTURE_HEIGHT: float = 128.0
+
+@onready var _ground: War3TileMapLayer = $TileMap/InsideGround
+@onready var _ground_base: TileMapLayer = $TileMap/InsideGround/_layer_0
+@onready var _kitchen_zone: War3TileMapLayer = $TileMap/KitchenZone
+@onready var _kitchen_zone_base: TileMapLayer = $TileMap/KitchenZone/_layer_0
+@onready var _operating_zone: War3TileMapLayer = $TileMap/OperatingZone
+@onready var _operating_zone_base: TileMapLayer = $TileMap/OperatingZone/_layer_0
+@onready var _walls_node: Node2D = $Walls
+@onready var _objects: Node2D = $Objects
+@onready var _wall_collision: StaticBody2D = $WallCollision
+@onready var _zone_overlay: Node2D = $ZoneOverlay
+@onready var _preview: Node2D = $BuildPreview
+@onready var _player: Player = $Player
+@onready var _player_camera: Camera2D = $Player/Camera2D
+@onready var _build_ui: BuildUi = $BuildCanvas/BuildUi
+@onready var _editor_camera: Camera2D = $EditorCamera
+@onready var _stove_ui: Control = $UILayer/StoveUi
+@onready var _cupboard_ui: Control = $UILayer/CupboardUi
+@onready var _prompt: Control = $PromptLayer/Prompt
+@onready var _prompt_label: Label = $PromptLayer/Prompt/Margin/Label
+
+var _mode: int = BuildUi.PlaceMode.FLOOR
+var _wall_variant: int = BuildUi.WallVariant.SHORT
+var _exiting: bool = false
+var _entrance_cooldown: float = ENTRANCE_COOLDOWN
+
+var _drag_button: int = 0
+var _last_paint_cell: Vector2i = Vector2i(99999, 99999)
+
+var _wall_shape: ConvexPolygonShape2D = null
+var _object_nodes: Dictionary = {}
+var _wall_sprites: Dictionary = {}
+var _wall_texture_cache: Dictionary = {}
+var _nearest_interactable: Node2D = null
+var _active_ui: Control = null
+var _ghost: Node2D = null
+var _ghost_item_id: int = 0
+var _moving_group: Dictionary = {}
+var _move_ghost: Node2D = null
+var _mirror_selected: bool = false
+var _last_selected_item: int = 0
+var _suppress_paint_until_release: bool = false
+
+# 烹饪状态显示
+var _cooking_overlay: Node2D = null
+var _stove_labels: Dictionary = {}
+
+# ==================== 生命周期 ====================
+func _ready() -> void:
+	# 客栈里不进行种植，先断开 FarmManager 对旧场景地形层的引用。
+	# 作物数据仍保留在 cropMap 中，回到主地图后会重新挂载。
+	FarmManager.detach()
+
+	# 本次运行第一次进客栈时读取一次存档，之后以内存里的布局为准
+	InnManager.ensure_loaded()
+
+	_wall_shape = ConvexPolygonShape2D.new()
+	_wall_shape.points = PackedVector2Array([
+		Vector2(0, -8),
+		Vector2(16, 0),
+		Vector2(0, 8),
+		Vector2(-16, 0),
+	])
+
+	_zone_overlay.configure(_ground_base)
+	_preview.configure(_ground_base)
+	# 区域瓦片本身是半透明的，稍微提亮以便在木地板上看清
+	_kitchen_zone.modulate = Color(1.4, 1.4, 1.4, 1.0)
+	_operating_zone.modulate = Color(1.45, 1.3, 1.05, 1.0)
+
+	_build_ui.selection_changed.connect(_on_selection_changed)
+	_build_ui.save_requested.connect(_on_save_requested)
+	_build_ui.restore_requested.connect(_on_restore_requested)
+	_build_ui.exit_requested.connect(_on_exit_requested)
+	_build_ui.move_remove_requested.connect(_on_move_remove_requested)
+	_stove_ui.closed.connect(_on_ui_closed)
+	_cupboard_ui.closed.connect(_on_ui_closed)
+	_stove_ui.cooking_cancelled.connect(_on_cooking_cancelled)
+	CookingManager.stove_state_changed.connect(_on_stove_state_changed)
+
+	_cooking_overlay = Node2D.new()
+	_cooking_overlay.name = "CookingOverlay"
+	_cooking_overlay.z_index = 50
+	add_child(_cooking_overlay)
+
+	_repaint_all()
+
+	if SceneRouter.inn_mode == SceneRouter.InnMode.EDIT:
+		_enter_edit_mode()
+	else:
+		_enter_visit_mode()
+
+func is_edit_mode() -> bool:
+	return SceneRouter.inn_mode == SceneRouter.InnMode.EDIT
+
+func _enter_edit_mode() -> void:
+	# 编辑模式下没有玩家角色
+	_player.visible = false
+	_player.set_physics_process(false)
+	_player.set_process(false)
+	_player.set_process_unhandled_input(false)
+	var shape := _player.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape:
+		shape.disabled = true
+	var game_ui := _player.get_node_or_null("GameUI")
+	if game_ui:
+		game_ui.visible = false
+		# main_ui 内部用 CanvasLayer 承载时辰/快捷栏，CanvasLayer 不受父级可见性影响
+		for child in game_ui.get_children():
+			if child is CanvasLayer:
+				child.visible = false
+
+	_editor_camera.position = _cell_center(SPAWN_CELL) + Vector2(0, -40)
+	_editor_camera.enabled = true
+	_editor_camera.make_current()
+
+	_zone_overlay.edit_guides_visible = true
+	_prompt.visible = false
+
+	# 记录“本次编辑的初始布局”，供“恢复初始布局”按钮使用
+	InnManager.begin_edit()
+	_build_ui.open()
+	_on_selection_changed(_build_ui.get_mode(), _build_ui.get_wall_variant())
+
+func _enter_visit_mode() -> void:
+	_build_ui.close()
+	_editor_camera.enabled = false
+	_player.global_position = _cell_center(SPAWN_CELL)
+	_player_camera.make_current()
+	_entrance_cooldown = ENTRANCE_COOLDOWN
+
+	_zone_overlay.edit_guides_visible = false
+	_update_zone_visibility()
+	_set_player_frozen(false)
+
+func _process(delta: float) -> void:
+	if is_edit_mode():
+		_process_editor_camera(delta)
+		_process_drag_paint()
+	else:
+		if _active_ui == null:
+			if _entrance_cooldown > 0.0:
+				_entrance_cooldown -= delta
+			if not _exiting and _entrance_cooldown <= 0.0:
+				if InnManager.is_entrance(_world_to_cell(_player.global_position)):
+					_exiting = true
+					SceneRouter.exit_inn()
+		_update_interaction()
+		_update_cooking_overlay()
+
+	_update_hover()
+
+func _process_editor_camera(delta: float) -> void:
+	var direction := Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down")
+	if direction != Vector2.ZERO:
+		_editor_camera.position += direction * EDIT_CAMERA_SPEED * delta
+
+func _process_drag_paint() -> void:
+	# 按下时拾取了物品的那次点击，松开前不再继续放置，
+	# 避免轻微的鼠标移动把刚拿起的物品又放回附近。
+	if _drag_button != 0 and not _suppress_paint_until_release:
+		_paint_at_mouse(false)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_edit_mode():
+		if not _build_ui.visible:
+			return
+		if event is InputEventMouseButton:
+			var mouse_event := event as InputEventMouseButton
+			if mouse_event.button_index == MOUSE_BUTTON_RIGHT and mouse_event.pressed:
+				_cancel_current_selection()
+				get_viewport().set_input_as_handled()
+				return
+			if mouse_event.button_index == MOUSE_BUTTON_MIDDLE and mouse_event.pressed:
+				_toggle_mirror()
+				get_viewport().set_input_as_handled()
+				return
+			if mouse_event.button_index != MOUSE_BUTTON_LEFT:
+				return
+			if mouse_event.pressed:
+				_drag_button = MOUSE_BUTTON_LEFT
+				_last_paint_cell = Vector2i(99999, 99999)
+				_paint_at_mouse(true)
+			elif _drag_button == MOUSE_BUTTON_LEFT:
+				_drag_button = 0
+				_suppress_paint_until_release = false
+		return
+
+	# 拜访模式：靠近灶台 / 储物柜按空格交互
+	if _active_ui != null:
+		return
+	if event.is_action_pressed("ui_accept") and _nearest_interactable != null:
+		get_viewport().set_input_as_handled()
+		_interact()
+
+func _on_selection_changed(mode: int, wall_variant: int) -> void:
+	_mode = mode
+	_wall_variant = wall_variant
+	# 选中物品变化时重置镜像状态
+	var selected := _build_ui.get_selected_equipment()
+	if selected != _last_selected_item:
+		_mirror_selected = false
+		_last_selected_item = selected
+	_update_zone_visibility()
+	_update_hover()
+
+# ==================== 放置 / 拆除 ====================
+func _paint_at_mouse(from_press: bool = false) -> void:
+	if _is_mouse_over_ui():
+		return
+	var cell := _mouse_cell()
+	# 地板按 2×2 对齐后的锚点判重，鼠标在同一块内移动时不会重复绘制
+	var anchor := _brush_anchor(cell)
+	if anchor == _last_paint_cell:
+		return
+	_last_paint_cell = anchor
+	if _try_place(cell, from_press):
+		_repaint_all()
+
+func _try_place(cell: Vector2i, allow_pickup: bool = true) -> bool:
+	# 正在移动物品：点击空地放下
+	if not _moving_group.is_empty():
+		var moving_data := InnManager.get_placeable(int(_moving_group["id"]))
+		if moving_data == null:
+			return false
+		var moving_anchor := InnManager.object_anchor_for_center(cell, moving_data, bool(_moving_group.get("mirrored", false)))
+		if InnManager.place_moved_group(_moving_group, moving_anchor):
+			_moving_group = {}
+			_build_ui.exit_move_mode()
+			# 移动完成后不自动选中任何物品类型，保持纯鼠标状态
+			_build_ui.cancel_selection()
+			_free_move_ghost()
+			return true
+		return false
+
+	# 删除模式：只有选中删除按钮时才会删除对应内容
+	if _build_ui.get_delete_mode():
+		match _mode:
+			BuildUi.PlaceMode.FLOOR:
+				return InnManager.remove_floor_block(_brush_cells(cell))
+			BuildUi.PlaceMode.WALL:
+				return InnManager.remove_wall(cell)
+			BuildUi.PlaceMode.ZONE:
+				return InnManager.erase_zone_block(_brush_cells(cell))
+		return false
+
+	# 点击已放置的物品：拿起并进入移动模式。
+	# 已经选中物品类型准备放置时，占用格只显示红色禁止放置，不能顺手移动已有物品；
+	# 需要移动物品时先右键取消选择，回到纯鼠标状态再点击物品。
+	if allow_pickup and _mode != BuildUi.PlaceMode.OBJECT and InnManager.occupancy.has(cell):
+		var picked := InnManager.pick_up_object(cell)
+		if not picked.is_empty():
+			_moving_group = picked
+			_suppress_paint_until_release = true
+			_build_ui.enter_move_mode()
+			_build_move_ghost()
+			return true
+		return false
+
+	match _mode:
+		BuildUi.PlaceMode.FLOOR:
+			return InnManager.place_floor_block(_brush_cells(cell), _build_ui.get_floor_style())
+		BuildUi.PlaceMode.WALL:
+			var variant := InnManager.WALL_VARIANT_TALL
+			if _wall_variant == BuildUi.WallVariant.SHORT:
+				variant = InnManager.WALL_VARIANT_SHORT
+			return InnManager.place_wall(cell, variant)
+		BuildUi.PlaceMode.ZONE:
+			return InnManager.paint_zone_block(_brush_cells(cell), _build_ui.get_zone_type())
+		BuildUi.PlaceMode.OBJECT:
+			var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
+			if data == null:
+				return false
+			# 鼠标所在格视为占地中心，反推后角锚点
+			var anchor := InnManager.object_anchor_for_center(cell, data, _mirror_selected)
+			return InnManager.place_object(anchor, data, _mirror_selected)
+	return false
+
+func _on_move_remove_requested() -> void:
+	# 物品在拿起时已经移出布局，这里直接丢弃即可
+	_moving_group = {}
+	_build_ui.exit_move_mode()
+	_build_ui.cancel_selection()
+	_free_move_ghost()
+	_repaint_all()
+
+func _cancel_current_selection() -> void:
+	if not _moving_group.is_empty():
+		_cancel_move_if_needed()
+	_build_ui.cancel_selection()
+
+func _toggle_mirror() -> void:
+	# 移动中的物品：整组一起切换镜像贴图，椅子相对桌子的位置也一起镜像
+	if not _moving_group.is_empty():
+		var base_data := InnManager.get_placeable(int(_moving_group["id"]))
+		if base_data == null or base_data.mirroredTexture == null:
+			return
+		var new_state := not bool(_moving_group.get("mirrored", false))
+		_moving_group["mirrored"] = new_state
+		var table_footprint := base_data.get_footprint()
+		for chair in _moving_group.get("chairs", []):
+			chair["rel"] = InnManager.mirror_group_rel(Vector2i(chair["rel"]), table_footprint)
+			chair["mirrored"] = new_state
+		_build_move_ghost()
+		_build_ui.flash_status("已切换镜像贴图" if new_state else "已恢复原贴图")
+		_update_hover()
+		return
+
+	if _mode != BuildUi.PlaceMode.OBJECT:
+		return
+	var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
+	if data == null or data.mirroredTexture == null:
+		return
+	_mirror_selected = not _mirror_selected
+	if _ghost != null:
+		_apply_mirror_to_node(_ghost, data, _mirror_selected)
+	_build_ui.flash_status("已切换镜像贴图" if _mirror_selected else "已恢复原贴图")
+	_update_hover()
+
+func _on_save_requested() -> void:
+	_cancel_move_if_needed()
+	if InnManager.save_layout():
+		_build_ui.flash_status("布局已保存")
+	else:
+		_build_ui.flash_status("保存失败")
+
+func _on_restore_requested() -> void:
+	_discard_move_if_needed()
+	InnManager.restore_snapshot()
+	_repaint_all()
+	_build_ui.flash_status("已恢复初始布局")
+
+func _on_exit_requested() -> void:
+	_cancel_move_if_needed()
+	_exiting = true
+	SceneRouter.exit_inn()
+
+# 保存 / 退出时把正在移动的物品放回原位，避免丢失
+func _cancel_move_if_needed() -> void:
+	if _moving_group.is_empty():
+		return
+	var original: Vector2i = _moving_group.get("anchor", Vector2i.ZERO)
+	InnManager.place_moved_group(_moving_group, original)
+	_moving_group = {}
+	_build_ui.exit_move_mode()
+	_free_move_ghost()
+	_repaint_all()
+
+# 恢复初始布局时直接丢弃移动中的物品（快照会恢复原布局）
+func _discard_move_if_needed() -> void:
+	if _moving_group.is_empty():
+		return
+	_moving_group = {}
+	_build_ui.exit_move_mode()
+	_free_move_ghost()
+
+# ==================== 绘制 ====================
+func _repaint_all() -> void:
+	_repaint_floors()
+	_repaint_walls()
+	_repaint_zones()
+	_sync_objects()
+	_rebuild_wall_collision()
+	_zone_overlay.queue_redraw()
+	_build_ui.set_remaining_count(InnManager.remaining_floor_count())
+	_update_zone_visibility()
+	_update_cooking_overlay()
+	_update_hover()
+
+func _repaint_floors() -> void:
+	for sub in _ground.get_corner_layers():
+		sub.clear()
+	# 按地板样式分别做地形连接，木地板和石板各自拼接
+	var wood_cells: Array[Vector2i] = []
+	var stone_cells: Array[Vector2i] = []
+	for cell in InnManager.get_floor_cells():
+		var map_cell := InnManager.diamond_to_map_cell(cell)
+		if InnManager.get_floor_style(cell) == InnManager.FLOOR_STYLE_STONE:
+			stone_cells.append(map_cell)
+		else:
+			wood_cells.append(map_cell)
+	_ground_base.set_cells_terrain_connect(wood_cells, TERRAIN_SET, FLOOR_TERRAIN_WOOD, false)
+	_ground_base.set_cells_terrain_connect(stone_cells, TERRAIN_SET, FLOOR_TERRAIN_STONE, false)
+
+func _repaint_walls() -> void:
+	var walls := InnManager.get_all_walls()
+	var back_cells: Dictionary = {}
+	var front_cells: Dictionary = {}
+	for cell in walls.keys():
+		var info: Dictionary = walls[cell]
+		if bool(info.get("tall", true)):
+			back_cells[cell] = true
+		else:
+			front_cells[cell] = true
+
+	# 高矮墙交汇的拐角同时放入两层，让两段墙都能在拐角处收口
+	for cell in walls.keys():
+		var info: Dictionary = walls[cell]
+		if not bool(info.get("corner", false)):
+			continue
+		var neighbor_tall := false
+		var neighbor_short := false
+		for offset in InnManager.ALL_DIRS:
+			var neighbor: Vector2i = cell + offset
+			if not walls.has(neighbor):
+				continue
+			if bool((walls[neighbor] as Dictionary).get("tall", true)):
+				neighbor_tall = true
+			else:
+				neighbor_short = true
+		if neighbor_tall and neighbor_short:
+			back_cells[cell] = true
+			front_cells[cell] = true
+
+	# 墙格 -> 贴图，改为逐格 Sprite2D，才能和物品 / 玩家一起按 Y 排序
+	var desired: Dictionary = {}
+	for cell in back_cells.keys():
+		desired[_wall_key(cell, true)] = {
+			"cell": cell,
+			"tall": true,
+			"column": _wall_tile_column(cell, back_cells),
+		}
+	for cell in front_cells.keys():
+		desired[_wall_key(cell, false)] = {
+			"cell": cell,
+			"tall": false,
+			"column": _wall_tile_column(cell, front_cells),
+		}
+	_sync_wall_sprites(desired)
+
+func _wall_key(cell: Vector2i, tall: bool) -> String:
+	return "%d_%d_%d" % [cell.x, cell.y, 1 if tall else 0]
+
+func _sync_wall_sprites(desired: Dictionary) -> void:
+	# 移除不再需要的墙格贴图
+	for key in _wall_sprites.keys():
+		if desired.has(key):
+			continue
+		var stale: Sprite2D = _wall_sprites[key]
+		_wall_sprites.erase(key)
+		if is_instance_valid(stale):
+			stale.queue_free()
+
+	# 新增 / 更新墙格贴图
+	for key in desired.keys():
+		var spec: Dictionary = desired[key]
+		var cell: Vector2i = spec["cell"]
+		var tall: bool = bool(spec["tall"])
+		var column: int = int(spec["column"])
+		var sprite: Sprite2D = _wall_sprites.get(key, null)
+		if sprite == null:
+			sprite = Sprite2D.new()
+			sprite.centered = true
+			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_walls_node.add_child(sprite)
+			_wall_sprites[key] = sprite
+
+		sprite.texture = _wall_texture(tall, column)
+		# 以格子底顶点作为排序基准；贴图底边对齐该点。
+		# 高矮墙同格时给矮墙一个极小的 Y 偏移，保证矮墙后绘制、收在下方。
+		var center := _cell_center(cell)
+		var sort_y := center.y + 8.0
+		if not tall:
+			sort_y += 0.01
+		sprite.position = Vector2(center.x, sort_y)
+		sprite.offset = Vector2(0, -WALL_TEXTURE_HEIGHT * 0.5)
+
+func _wall_texture(tall: bool, column: int) -> AtlasTexture:
+	var key := "%d_%d" % [1 if tall else 0, column]
+	if _wall_texture_cache.has(key):
+		return _wall_texture_cache[key]
+
+	var source_id := 2 if tall else 3
+	var atlas_coords := Vector2i(column, 0) if tall else Vector2i(column, 1)
+	var atlas := AtlasTexture.new()
+	var source := WALL_TILE_SET.get_source(source_id) as TileSetAtlasSource
+	if source != null:
+		atlas.atlas = source.texture
+		atlas.region = source.get_tile_texture_region(atlas_coords)
+		atlas.filter_clip = true
+	_wall_texture_cache[key] = atlas
+	return atlas
+
+# 根据墙格与同层相邻墙格的连接情况，挑选 original_tileset 中对应的墙片。
+const WALL_COLUMN_BY_BITS: Dictionary = {
+	0: 10,   # 无连接
+	1: 0,    # BR
+	2: 5,    # BL
+	3: 9,    # BR + BL
+	4: 2,    # TL
+	5: 1,    # BR + TL
+	6: 7,    # BL + TL
+	7: 13,   # BR + BL + TL
+	8: 3,    # TR
+	9: 6,    # BR + TR
+	10: 4,   # BL + TR
+	11: 12,  # BR + BL + TR
+	12: 8,   # TL + TR
+	13: 15,  # BR + TL + TR
+	14: 14,  # BL + TL + TR
+	15: 11,  # 四个方向都有墙
+}
+
+func _wall_tile_column(cell: Vector2i, cells: Dictionary) -> int:
+	var bits := 0
+	if cells.has(cell + InnManager.DIR_X_POS):
+		bits |= 1
+	if cells.has(cell + InnManager.DIR_Y_POS):
+		bits |= 2
+	if cells.has(cell + InnManager.DIR_X_NEG):
+		bits |= 4
+	if cells.has(cell + InnManager.DIR_Y_NEG):
+		bits |= 8
+	return int(WALL_COLUMN_BY_BITS.get(bits, 10))
+
+func _repaint_zones() -> void:
+	for sub in _kitchen_zone.get_corner_layers():
+		sub.clear()
+	for sub in _operating_zone.get_corner_layers():
+		sub.clear()
+
+	# 区域是覆盖在地板上的平面色块，直接使用图集里的「完整菱形」瓦片，
+	# 避免 corner 混合在 STACKED 布局下选到残缺的边角瓦片。
+	for cell in InnManager.zones.keys():
+		var map_cell := InnManager.diamond_to_map_cell(cell)
+		if int(InnManager.zones[cell]) == InnManager.Zone.KITCHEN:
+			_kitchen_zone_base.set_cell(map_cell, 6, Vector2i(0, 3))
+		elif int(InnManager.zones[cell]) == InnManager.Zone.OPERATING:
+			_operating_zone_base.set_cell(map_cell, 5, Vector2i(0, 3))
+
+	_update_zone_visibility()
+
+func _update_zone_visibility() -> void:
+	var category := _build_ui.get_category()
+	var edit_visible := is_edit_mode() and _build_ui.visible
+	# 区域划分：显示两种区域；厨房用品：只显示厨房区；经营用品：只显示经营区
+	var show_kitchen := edit_visible and (category == BuildUi.Category.ZONE or category == BuildUi.Category.KITCHEN)
+	var show_operating := edit_visible and (category == BuildUi.Category.ZONE or category == BuildUi.Category.OPERATING)
+	_kitchen_zone.visible = show_kitchen
+	_operating_zone.visible = show_operating
+
+	var zone_mode := show_kitchen or show_operating
+	_zone_overlay.zone_mode = zone_mode
+	if category == BuildUi.Category.KITCHEN:
+		_zone_overlay.zone_filter = InnManager.Zone.KITCHEN
+	elif category == BuildUi.Category.OPERATING:
+		_zone_overlay.zone_filter = InnManager.Zone.OPERATING
+	else:
+		_zone_overlay.zone_filter = InnManager.Zone.NONE
+	# 区域模式下隐藏黄色默认地板底色，避免和橙色经营区混淆
+	_zone_overlay.show_default_floor = not zone_mode
+	_zone_overlay.queue_redraw()
+
+func _sync_objects() -> void:
+	# 移除已经被删除 / 类型 / 镜像状态变化的物品节点
+	var stale: Array[Vector2i] = []
+	for anchor in _object_nodes.keys():
+		var node: Node2D = _object_nodes[anchor]
+		var id: int = int(InnManager.objects.get(anchor, 0))
+		var mirrored := bool(node.get_meta("mirrored", false))
+		if id <= 0 or not is_instance_valid(node) or int(node.get_meta("placeable_id", 0)) != id \
+				or mirrored != InnManager.is_object_mirrored(anchor):
+			stale.append(anchor)
+	for anchor in stale:
+		var node: Node2D = _object_nodes[anchor]
+		_object_nodes.erase(anchor)
+		if is_instance_valid(node):
+			node.queue_free()
+
+	# 创建新增的物品节点
+	for anchor in InnManager.objects.keys():
+		if _object_nodes.has(anchor):
+			continue
+		var id: int = int(InnManager.objects[anchor])
+		var data := InnManager.get_placeable(id)
+		if data == null or data.scene == null:
+			continue
+		var mirrored := InnManager.is_object_mirrored(anchor)
+		var node: Node2D = data.scene.instantiate()
+		node.name = "Object_%d_%d" % [anchor.x, anchor.y]
+		# 物品整体作为一个 Y 排序单位：关闭根节点的 y_sort，
+		# 否则子精灵会被拆进父级的 Y 排序列表，按精灵自身位置而不是脚下排序。
+		node.y_sort_enabled = false
+		_apply_mirror_to_node(node, data, mirrored)
+		# 素材水平中心对齐占地范围外接框中心，最底部对齐占地前角的底顶点；
+		# 这样左右两侧与素材区域边缘贴合，visualOffset 仅用于像素级微调。
+		var footprint := data.get_footprint_mirrored(mirrored)
+		var front_center := _cell_center(data.front_cell_mirrored(anchor, mirrored))
+		var bbox_center := Vector2(
+			front_center.x - 8.0 * float(footprint.x - footprint.y),
+			front_center.y
+		)
+		var visual_pos := _visual_position(node, bbox_center) + data.visualOffset
+		# 节点原点放在「占地前角格底顶点」作为 Y 排序基准；
+		# 子精灵整体反向偏移，保持视觉位置不变。
+		# 这样物品的排序基准是脚下而不是精灵中心，才能和墙 / 玩家正确遮挡。
+		var sort_pos := front_center + Vector2(0, 8)
+		var visual_delta := visual_pos - sort_pos
+		for child in node.get_children():
+			if child is Node2D:
+				(child as Node2D).position += visual_delta
+		node.position = sort_pos
+		node.set_meta("placeable_id", id)
+		node.set_meta("mirrored", mirrored)
+		node.set_meta("anchor", anchor)
+		_objects.add_child(node)
+		_object_nodes[anchor] = node
+
+		# 用 footprint 自动生成碰撞，场景里原有的碰撞体不再使用
+		_apply_footprint_collision(node, anchor, data, mirrored)
+
+		if node is StorageCabinet:
+			var inventory := InnManager.get_storage_inventory(anchor)
+			if inventory == null:
+				inventory = Inventory.new()
+				InnManager.storage_inventories[anchor] = inventory
+			# 资源容量调整后，已有库存也同步扩充
+			inventory.ensureSlotCount(data.storageCapacity)
+			inventory.sanitizeSlots()
+			node.bind_inventory(inventory, data.storageType)
+
+# 碰撞生成规则：
+# - useSceneCollision = false（默认）：按 footprint 自动生成，每格一个菱形碰撞体；
+#   场景里原有的 CollisionShape2D / CollisionPolygon2D 会被移除。
+# - useSceneCollision = true：保留 .tscn 里手写的碰撞形状，用于大型物品的精确微调。
+func _apply_footprint_collision(node: Node2D, anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> void:
+	if data.useSceneCollision:
+		var scene_body: StaticBody2D = node as StaticBody2D
+		if scene_body != null:
+			scene_body.collision_layer = 1
+			scene_body.collision_mask = 0
+			return
+		# 场景根不是 StaticBody2D 时退回自动碰撞，避免物品没有碰撞
+
+	_strip_collision_shapes(node)
+
+	var body: StaticBody2D = node as StaticBody2D
+	if body == null:
+		body = StaticBody2D.new()
+		body.name = "FootprintCollision"
+		node.add_child(body)
+	body.collision_layer = 1
+	body.collision_mask = 0
+
+	for cell in data.footprint_cells_mirrored(anchor, mirrored):
+		var shape := CollisionShape2D.new()
+		shape.shape = _wall_shape
+		shape.position = _cell_center(cell) - node.position
+		body.add_child(shape)
+
+func _strip_collision_shapes(node: Node) -> void:
+	for child in node.get_children():
+		if child is CollisionShape2D or child is CollisionPolygon2D:
+			child.queue_free()
+		else:
+			_strip_collision_shapes(child)
+
+func _rebuild_wall_collision() -> void:
+	for child in _wall_collision.get_children():
+		_wall_collision.remove_child(child)
+		child.queue_free()
+
+	var walls := InnManager.get_all_walls()
+	for cell in walls.keys():
+		var shape := CollisionShape2D.new()
+		shape.shape = _wall_shape
+		shape.position = _cell_center(cell)
+		_wall_collision.add_child(shape)
+
+# ==================== 交互（拜访模式） ====================
+func _update_interaction() -> void:
+	if _active_ui != null:
+		_prompt.visible = false
+		return
+
+	_nearest_interactable = null
+	var best := INTERACT_RANGE
+	for anchor in _object_nodes.keys():
+		var node: Node2D = _object_nodes[anchor]
+		if not is_instance_valid(node):
+			continue
+		if not (node is Stove or node is StorageCabinet):
+			continue
+		# 多格家具按占地范围内最近的格子计算距离，站在任意一侧都能交互
+		var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+		var distance := INF
+		if data != null:
+			var mirrored := InnManager.is_object_mirrored(anchor)
+			for cell in data.footprint_cells_mirrored(anchor, mirrored):
+				distance = minf(distance, _player.global_position.distance_to(_cell_center(cell)))
+		else:
+			distance = _player.global_position.distance_to(node.global_position)
+		if distance < best:
+			best = distance
+			_nearest_interactable = node
+
+	_prompt.visible = _nearest_interactable != null
+	if _nearest_interactable is Stove:
+		var anchor := _interactable_anchor(_nearest_interactable)
+		if CookingManager.is_stove_ready(anchor):
+			_prompt_label.text = "按空格收获菜品"
+		elif CookingManager.is_stove_cooking(anchor):
+			_prompt_label.text = "按空格查看烹饪进度"
+		else:
+			_prompt_label.text = "按空格使用灶台"
+	elif _nearest_interactable is StorageCabinet:
+		_prompt_label.text = "按空格打开储物柜"
+
+func _interact() -> void:
+	if _nearest_interactable is Stove:
+		var anchor := _interactable_anchor(_nearest_interactable)
+		if CookingManager.is_stove_ready(anchor):
+			_harvest_stove(anchor)
+		else:
+			_open_stove_ui(anchor)
+	elif _nearest_interactable is StorageCabinet:
+		_open_cupboard_ui(_nearest_interactable)
+
+func _interactable_anchor(node: Node2D) -> Vector2i:
+	return node.get_meta("anchor", Vector2i(99999, 99999))
+
+func _open_stove_ui(anchor: Vector2i) -> void:
+	var inventories: Array[Inventory] = []
+	for cell in InnManager.objects.keys():
+		if InnManager.zone_at(cell) != InnManager.Zone.KITCHEN:
+			continue
+		var data := InnManager.get_placeable(int(InnManager.objects[cell]))
+		if data == null or not data.is_storage():
+			continue
+		var inventory := InnManager.get_storage_inventory(cell)
+		if inventory != null:
+			inventories.append(inventory)
+
+	_active_ui = _stove_ui
+	_set_player_frozen(true)
+	_prompt.visible = false
+	_stove_ui.open(anchor, inventories, _player.playerInventory)
+
+func _open_cupboard_ui(cabinet: StorageCabinet) -> void:
+	if cabinet.inventory == null:
+		return
+	_active_ui = _cupboard_ui
+	_set_player_frozen(true)
+	_prompt.visible = false
+	_cupboard_ui.open(cabinet.inventory, _player.playerInventory, cabinet.storage_type)
+
+func _on_ui_closed() -> void:
+	_active_ui = null
+	_set_player_frozen(false)
+
+func _set_player_frozen(frozen: bool) -> void:
+	_player.set_physics_process(not frozen)
+	_player.set_process(not frozen)
+	_player.set_process_unhandled_input(not frozen)
+	if frozen:
+		_player.velocity = Vector2.ZERO
+
+# ==================== 烹饪状态显示 / 收获 ====================
+func _on_stove_state_changed(_anchor: Vector2i) -> void:
+	_update_cooking_overlay()
+
+func _on_cooking_cancelled(anchor: Vector2i, deducted: Array) -> void:
+	for entry in deducted:
+		var item := load(String(entry.get("item", ""))) as ItemData
+		var count := int(entry.get("count", 0))
+		if item == null or count <= 0:
+			continue
+		# 材料落在灶台周围的地面，玩家离开范围后再靠近才会吸附拾取
+		var drop_position := _cell_center(_random_drop_cell(anchor))
+		_player.drop_item_on_ground(item, count, drop_position, true)
+
+func _harvest_stove(anchor: Vector2i) -> void:
+	var result := CookingManager.collect_cooking(anchor)
+	if result.is_empty():
+		return
+	var item: ItemData = result.get("item")
+	var count := int(result.get("count", 0))
+	if item == null or count <= 0:
+		return
+	var inventory := _player.playerInventory
+	if inventory != null and inventory.canAddItem(item, count):
+		inventory.addItem(item, count)
+	else:
+		var drop_position := _cell_center(_random_drop_cell(anchor))
+		_player.drop_item_on_ground(item, count, drop_position, true)
+
+func _update_cooking_overlay() -> void:
+	if _cooking_overlay == null:
+		return
+	var active: Dictionary = {}
+	for anchor in _object_nodes.keys():
+		var node: Node2D = _object_nodes[anchor]
+		if not is_instance_valid(node) or not (node is Stove):
+			continue
+		active[anchor] = true
+		var label: Label = _stove_labels.get(anchor, null)
+		if label == null:
+			label = _make_stove_label()
+			_cooking_overlay.add_child(label)
+			_stove_labels[anchor] = label
+
+		var phase := String(CookingManager.get_stove_state(anchor).get("state", ""))
+		if phase == "cooking":
+			label.visible = true
+			label.text = "烹饪中 %d 秒" % ceili(CookingManager.get_remaining(anchor))
+		elif phase == "ready":
+			label.visible = true
+			label.text = "可收获"
+		else:
+			label.visible = false
+		var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+		var footprint := Vector2i.ONE
+		if data != null:
+			footprint = data.get_footprint_mirrored(InnManager.is_object_mirrored(anchor))
+		var center_cell: Vector2i = anchor + Vector2i(footprint.x / 2, footprint.y / 2)
+		label.position = _cell_center(center_cell) + Vector2(-52, -128)
+		label.size = Vector2(104, 24)
+
+	for anchor in _stove_labels.keys().duplicate():
+		if active.has(anchor):
+			continue
+		var label: Label = _stove_labels[anchor]
+		_stove_labels.erase(anchor)
+		if is_instance_valid(label):
+			label.queue_free()
+
+func _make_stove_label() -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+	label.add_theme_constant_override("outline_size", 4)
+	label.z_index = 30
+	return label
+
+# ==================== 灶台掉落位置 ====================
+func _random_drop_cell(anchor: Vector2i) -> Vector2i:
+	var candidates := _drop_cells_around(anchor)
+	if candidates.is_empty():
+		return anchor
+	return candidates[randi() % candidates.size()]
+
+func _drop_cells_around(anchor: Vector2i) -> Array[Vector2i]:
+	var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+	var footprint: Array[Vector2i] = []
+	if data != null:
+		footprint = data.footprint_cells_mirrored(anchor, InnManager.is_object_mirrored(anchor))
+	else:
+		footprint = [anchor]
+
+	var inside: Dictionary = {}
+	for cell in footprint:
+		inside[cell] = true
+
+	var candidates: Array[Vector2i] = []
+	for cell in footprint:
+		for direction in DROP_DIRECTIONS:
+			var neighbor: Vector2i = cell + direction
+			if inside.has(neighbor):
+				continue
+			if not InnManager.has_floor(neighbor):
+				continue
+			if InnManager.occupancy.has(neighbor):
+				continue
+			if not candidates.has(neighbor):
+				candidates.append(neighbor)
+	return candidates
+
+# ==================== 悬停预览 ====================
+func _update_hover() -> void:
+	if _mode != BuildUi.PlaceMode.OBJECT:
+		_hide_ghost()
+	if not is_edit_mode() or not _build_ui.visible or _is_mouse_over_ui():
+		_set_preview(false, [], false, false)
+		_hide_ghost()
+		if _move_ghost != null:
+			_move_ghost.visible = false
+		return
+
+	var cell := _mouse_cell()
+
+	# 正在移动物品：任何模式下都优先显示组合 ghost 与整组占地
+	if not _moving_group.is_empty():
+		var base_data := InnManager.get_placeable(int(_moving_group["id"]))
+		if base_data != null:
+			var base_mirrored := bool(_moving_group.get("mirrored", false))
+			var anchor := InnManager.object_anchor_for_center(cell, base_data, base_mirrored)
+			var move_cells: Array[Vector2i] = base_data.footprint_cells_mirrored(anchor, base_mirrored)
+			for chair in _moving_group.get("chairs", []):
+				var chair_data := InnManager.get_placeable(int(chair["id"]))
+				if chair_data != null:
+					var chair_mirrored := bool(chair.get("mirrored", false))
+					move_cells.append_array(chair_data.footprint_cells_mirrored(anchor + Vector2i(chair["rel"]), chair_mirrored))
+			var move_valid := InnManager.can_place_moved_group(_moving_group, anchor)
+			_hide_ghost()
+			_update_move_ghost(anchor, move_valid)
+			_set_preview(true, move_cells, move_valid, false)
+		return
+
+	# 右键取消选择后的纯鼠标状态（仍可点击已放置物品进入移动）
+	if _mode == BuildUi.PlaceMode.NONE:
+		_set_preview(false, [], false, false)
+		_hide_ghost()
+		if _move_ghost != null:
+			_move_ghost.visible = false
+		return
+
+	if not InnManager.is_in_build_zone(cell):
+		_set_preview(false, [], false, false)
+		_hide_ghost()
+		if _move_ghost != null:
+			_move_ghost.visible = false
+		return
+
+	var valid := false
+	var is_wall := _mode == BuildUi.PlaceMode.WALL
+	var cells: Array[Vector2i] = [cell]
+
+	# 删除模式：红色高亮，只有可删除的内容才有效
+	if _build_ui.get_delete_mode():
+		match _mode:
+			BuildUi.PlaceMode.FLOOR:
+				cells = _brush_cells(cell)
+				for brush_cell in cells:
+					if InnManager.placed_floors.has(brush_cell):
+						valid = true
+			BuildUi.PlaceMode.WALL:
+				valid = InnManager.manual_walls.has(cell)
+			BuildUi.PlaceMode.ZONE:
+				cells = _brush_cells(cell)
+				for brush_cell in cells:
+					if InnManager.zones.has(brush_cell):
+						valid = true
+		_hide_ghost()
+		_set_preview(true, cells, valid, is_wall, true)
+		return
+
+	match _mode:
+		BuildUi.PlaceMode.FLOOR:
+			cells = _brush_cells(cell)
+			var any_placed := false
+			for brush_cell in cells:
+				if InnManager.placed_floors.has(brush_cell):
+					any_placed = true
+			valid = InnManager.can_place_floor_block(cells) or any_placed
+		BuildUi.PlaceMode.WALL:
+			valid = InnManager.can_place_wall(cell)
+		BuildUi.PlaceMode.ZONE:
+			cells = _brush_cells(cell)
+			var any_zone := false
+			for brush_cell in cells:
+				if InnManager.can_paint_zone(brush_cell) or InnManager.zones.has(brush_cell):
+					any_zone = true
+			valid = any_zone
+		BuildUi.PlaceMode.OBJECT:
+			var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
+			if data != null:
+				# 鼠标格 = 占地中心格，后角锚点由它反推
+				var anchor := InnManager.object_anchor_for_center(cell, data, _mirror_selected)
+				cells = data.footprint_cells_mirrored(anchor, _mirror_selected)
+				# 占地范围内已有任何物品时显示红色并禁止放置
+				valid = InnManager.can_place_object(anchor, data, [], _mirror_selected)
+				_update_ghost(anchor, data, valid, _mirror_selected)
+			else:
+				_hide_ghost()
+		_:
+			valid = false
+			_hide_ghost()
+
+	_set_preview(true, cells, valid, is_wall)
+
+func _set_preview(active: bool, cells: Array[Vector2i], valid: bool, is_wall: bool, is_delete: bool = false) -> void:
+	_preview.set_preview_cells(cells, valid, is_wall, active, is_delete)
+
+# ==================== 放置预览（真实贴图半透明） ====================
+func _update_ghost(anchor: Vector2i, data: PlaceableData, valid: bool, mirrored: bool = false) -> void:
+	var ghost := _ensure_ghost(data)
+	if ghost == null:
+		return
+	var footprint := data.get_footprint_mirrored(mirrored)
+	var front_center := _cell_center(data.front_cell_mirrored(anchor, mirrored))
+	var bbox_center := Vector2(
+		front_center.x - 8.0 * float(footprint.x - footprint.y),
+		front_center.y
+	)
+	_apply_mirror_to_node(ghost, data, mirrored)
+	ghost.position = _visual_position(ghost, bbox_center) + data.visualOffset
+	ghost.modulate = Color(1, 1, 1, 0.55) if valid else Color(1, 0.45, 0.45, 0.6)
+	ghost.visible = true
+
+func _ensure_ghost(data: PlaceableData) -> Node2D:
+	if _ghost != null and _ghost_item_id == data.itemId:
+		return _ghost
+	if _ghost != null:
+		_ghost.visible = false
+		_ghost.queue_free()
+		_ghost = null
+	_ghost_item_id = data.itemId
+	if data.scene == null:
+		return null
+	_ghost = data.scene.instantiate()
+	_ghost.name = "PlaceGhost"
+	_ghost.z_index = 101
+	add_child(_ghost)
+	_disable_collision(_ghost)
+	return _ghost
+
+func _hide_ghost() -> void:
+	if _ghost != null:
+		_ghost.visible = false
+
+func _disable_collision(node: Node) -> void:
+	if node is CollisionObject2D:
+		node.collision_layer = 0
+		node.collision_mask = 0
+	if node is CollisionShape2D:
+		node.disabled = true
+	if node is CollisionPolygon2D:
+		node.disabled = true
+	for child in node.get_children():
+		_disable_collision(child)
+
+# ==================== 移动预览（桌子 + 椅子组合） ====================
+func _build_move_ghost() -> void:
+	_free_move_ghost()
+	if _moving_group.is_empty():
+		return
+	var base_data := InnManager.get_placeable(int(_moving_group["id"]))
+	if base_data == null or base_data.scene == null:
+		return
+
+	_move_ghost = Node2D.new()
+	_move_ghost.name = "MoveGhost"
+	_move_ghost.z_index = 101
+	add_child(_move_ghost)
+
+	var base_node: Node2D = base_data.scene.instantiate()
+	_apply_mirror_to_node(base_node, base_data, bool(_moving_group.get("mirrored", false)))
+	base_node.position = Vector2.ZERO
+	_move_ghost.add_child(base_node)
+	_disable_collision(base_node)
+
+	var base_mirrored := bool(_moving_group.get("mirrored", false))
+	var base_world := _visual_position(base_node, _object_bbox_center(Vector2i.ZERO, base_data, base_mirrored)) + base_data.visualOffset
+	for chair in _moving_group.get("chairs", []):
+		var chair_data := InnManager.get_placeable(int(chair["id"]))
+		if chair_data == null or chair_data.scene == null:
+			continue
+		var chair_mirrored := bool(chair.get("mirrored", false))
+		var chair_node: Node2D = chair_data.scene.instantiate()
+		_apply_mirror_to_node(chair_node, chair_data, chair_mirrored)
+		var rel: Vector2i = chair["rel"]
+		var chair_world := _visual_position(chair_node, _object_bbox_center(rel, chair_data, chair_mirrored)) + chair_data.visualOffset
+		chair_node.position = chair_world - base_world
+		_move_ghost.add_child(chair_node)
+		_disable_collision(chair_node)
+
+func _update_move_ghost(anchor: Vector2i, valid: bool) -> void:
+	if _move_ghost == null or _moving_group.is_empty():
+		return
+	var base_data := InnManager.get_placeable(int(_moving_group["id"]))
+	if base_data == null:
+		return
+	var base_mirrored := bool(_moving_group.get("mirrored", false))
+	_move_ghost.position = _visual_position(_move_ghost.get_child(0), _object_bbox_center(anchor, base_data, base_mirrored)) + base_data.visualOffset
+	_move_ghost.modulate = Color(1, 1, 1, 0.55) if valid else Color(1, 0.45, 0.45, 0.6)
+	_move_ghost.visible = true
+
+func _free_move_ghost() -> void:
+	if _move_ghost != null:
+		_move_ghost.queue_free()
+		_move_ghost = null
+
+func _object_bbox_center(anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> Vector2:
+	var footprint := data.get_footprint_mirrored(mirrored)
+	var front_center := _cell_center(data.front_cell_mirrored(anchor, mirrored))
+	return Vector2(
+		front_center.x - 8.0 * float(footprint.x - footprint.y),
+		front_center.y
+	)
+
+func _is_mouse_over_ui() -> bool:
+	var hovered := get_viewport().gui_get_hovered_control()
+	return hovered != null and _build_ui.is_ancestor_of(hovered)
+
+# ==================== 坐标转换 ====================
+func _cell_center(cell: Vector2i) -> Vector2:
+	return _ground_base.map_to_local(InnManager.diamond_to_map_cell(cell))
+
+# 笔刷锚点：地板固定 2×2 并对齐默认地板的 2 格网格；区域沿用 1/2/4 笔刷
+func _brush_anchor(center: Vector2i) -> Vector2i:
+	if _mode == BuildUi.PlaceMode.FLOOR:
+		var origin := InnManager.DEFAULT_FLOOR_RECT.position
+		return origin + Vector2i(
+			floori(float(center.x - origin.x) / FLOOR_BRUSH_SIZE) * FLOOR_BRUSH_SIZE,
+			floori(float(center.y - origin.y) / FLOOR_BRUSH_SIZE) * FLOOR_BRUSH_SIZE
+		)
+	if _mode == BuildUi.PlaceMode.ZONE:
+		var size := _build_ui.get_brush_size()
+		var offset := floori((size - 1) / 2.0)
+		return center - Vector2i(offset, offset)
+	return center
+
+# 生成笔刷覆盖的格子：地板固定 2×2，区域 1×1 / 2×2 / 4×4
+func _brush_cells(center: Vector2i) -> Array[Vector2i]:
+	var size := FLOOR_BRUSH_SIZE if _mode == BuildUi.PlaceMode.FLOOR else _build_ui.get_brush_size()
+	var anchor := _brush_anchor(center)
+	var cells: Array[Vector2i] = []
+	for dx in range(size):
+		for dy in range(size):
+			cells.append(anchor + Vector2i(dx, dy))
+	return cells
+
+# 让场景素材的「可见区域」水平中心对齐占地外接框中心，
+# 最底部对齐占地范围前角格的底顶点。
+# 素材在制作时已按地图网格对齐，因此这里使用精灵的可见像素范围（而非透明留白）。
+func _visual_position(node: Node2D, foot_center: Vector2) -> Vector2:
+	var sprite := _find_primary_sprite(node)
+	if sprite == null or sprite.texture == null:
+		return foot_center
+	var visible := _sprite_visible_center_bottom(sprite)
+	# 前角格底顶点 = 格中心 + (0, 8)
+	return Vector2(foot_center.x - visible.x, foot_center.y + 8.0 - visible.y)
+
+# 返回精灵可见像素区域的「水平中心」和「最底部」在节点局部坐标中的位置
+func _sprite_visible_center_bottom(sprite: Sprite2D) -> Vector2:
+	var texture := sprite.texture
+	var size := texture.get_size()
+	var bounds := _sprite_visible_bounds(texture)
+	var sprite_scale := sprite.scale.abs()
+
+	var local_left := bounds.position.x
+	var local_bottom := bounds.position.y + bounds.size.y
+	if sprite.centered:
+		local_left -= size.x * 0.5
+		local_bottom -= size.y * 0.5
+	var center_x := local_left + bounds.size.x * 0.5
+
+	return Vector2(
+		sprite.position.x + sprite.offset.x + center_x * sprite_scale.x,
+		sprite.position.y + sprite.offset.y + local_bottom * sprite_scale.y
+	)
+
+var _visible_bounds_cache: Dictionary = {}
+
+# 计算纹理内非透明像素的范围（相对纹理左上角）
+func _sprite_visible_bounds(texture: Texture2D) -> Rect2:
+	var key := texture.get_instance_id()
+	if _visible_bounds_cache.has(key):
+		return _visible_bounds_cache[key]
+
+	var rect := Rect2(Vector2.ZERO, texture.get_size())
+	if texture is AtlasTexture:
+		var atlas_texture := texture as AtlasTexture
+		if atlas_texture.atlas != null and atlas_texture.atlas.get_image() != null:
+			var region := Rect2i(atlas_texture.region)
+			var atlas_image := atlas_texture.atlas.get_image()
+			var used := atlas_image.get_region(region).get_used_rect()
+			if used.size.x > 0 and used.size.y > 0:
+				rect = Rect2(used.position, used.size)
+	else:
+		var image := texture.get_image()
+		if image != null:
+			var used := image.get_used_rect()
+			if used.size.x > 0 and used.size.y > 0:
+				rect = Rect2(used.position, used.size)
+
+	_visible_bounds_cache[key] = rect
+	return rect
+
+func _apply_mirror_to_node(node: Node2D, data: PlaceableData, mirrored: bool) -> void:
+	var sprite := _find_primary_sprite(node)
+	if sprite == null:
+		return
+	if not sprite.has_meta("base_texture"):
+		sprite.set_meta("base_texture", sprite.texture)
+	var base_texture: Texture2D = sprite.get_meta("base_texture")
+	if mirrored and data.mirroredTexture != null:
+		sprite.texture = data.mirroredTexture
+	else:
+		sprite.texture = base_texture
+
+func _find_primary_sprite(node: Node) -> Sprite2D:
+	for child in node.get_children():
+		if child is Sprite2D:
+			return child
+	return null
+
+func _world_to_cell(world_position: Vector2) -> Vector2i:
+	var map_cell := _ground_base.local_to_map(_ground_base.to_local(world_position))
+	return InnManager.map_cell_to_diamond(map_cell)
+
+func _mouse_cell() -> Vector2i:
+	var map_cell := _ground_base.local_to_map(_ground_base.to_local(get_global_mouse_position()))
+	return InnManager.map_cell_to_diamond(map_cell)

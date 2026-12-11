@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://vs2yph218pq2"]
+
+[ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_r3q42"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g81lp"]
+atlas = ExtResource("1_r3q42")
+region = Rect2(16, 176, 48, 48)
+
+[node name="Chair" type="StaticBody2D" unique_id=1206680214]
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=514833143]
+texture = SubResource("AtlasTexture_g81lp")
+offset = Vector2(0, -20)
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=1328875520]
+position = Vector2(0, -19)
+polygon = PackedVector2Array(16, 46, 48, 30, -19, -3, -45, 8, -45, 15)

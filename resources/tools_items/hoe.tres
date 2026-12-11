@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ToolData" format=3 uid="uid://drfk5cwkk0eg4"]
+
+[ext_resource type="Texture2D" uid="uid://dq24ssob3xpm8" path="res://assets/items/items_icon_usual.png" id="1_gxigj"]
+[ext_resource type="Script" uid="uid://b0ecie7rh87vy" path="res://resources/tools_items/tool_data.gd" id="1_tool"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sp111"]
+atlas = ExtResource("1_gxigj")
+region = Rect2(256, 0, 32, 32)
+
+[resource]
+script = ExtResource("1_tool")
+toolType = 2
+itemId = 17
+itemName = "锄头"
+itemTexture = SubResource("AtlasTexture_sp111")
+maxStack = 1
+description = "挖开或恢复泥土地"
+kind = 2

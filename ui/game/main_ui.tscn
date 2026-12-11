@@ -705,7 +705,7 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -212.0
-offset_top = -144.0
+offset_top = -152.0
 offset_right = 213.0
 offset_bottom = 76.0
 grow_horizontal = 2
@@ -779,97 +779,7 @@ layout_mode = 2
 [node name="SlotButtonControl19" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=438169054 instance=ExtResource("6_2g71p")]
 layout_mode = 2
 
-[node name="SlotButtonControl20" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1504238801 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl21" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1219698012 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl22" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1081176950 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl23" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1027296464 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl24" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=498202123 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl25" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=547629060 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl26" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1512151581 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl27" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=82030760 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl28" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1786823977 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl29" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=836314730 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl30" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=570674355 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl31" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1125801301 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl32" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=2060444740 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl33" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=193036601 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl34" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=517996110 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl35" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=569974159 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl36" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1357193366 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl37" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1752305535 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl38" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=496678590 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl39" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=957634459 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl40" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=2137424662 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl41" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=666876733 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl42" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=931110167 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl43" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1150995005 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl44" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=708875522 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl45" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1496109553 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl46" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=177912682 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl47" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=722596364 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl48" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=670460487 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl49" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1005457246 instance=ExtResource("6_2g71p")]
-layout_mode = 2
-
-[node name="SlotButtonControl50" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=927400515 instance=ExtResource("6_2g71p")]
+[node name="SlotButtonControl20" parent="CanvasLayer/BagUI/BagPanel/MarginContainer/BagSlotContainer" unique_id=1449759526 instance=ExtResource("6_2g71p")]
 layout_mode = 2
 
 [node name="HotBarUI" type="Control" parent="CanvasLayer" unique_id=249667988]

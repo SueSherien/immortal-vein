@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://behn5vq8oxucq"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_ycii3"]
+[ext_resource type="Resource" uid="uid://c2fqdybsgb6yd" path="res://resources/plants/plant_jiang.tres" id="2_ycii3"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="3_lhgtl"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_45jnd"]
+atlas = ExtResource("1_ycii3")
+region = Rect2(0, 32, 32, 32)
+
+[resource]
+script = ExtResource("3_lhgtl")
+itemId = 7
+itemName = "cong"
+itemTexture = SubResource("AtlasTexture_45jnd")
+kind = 3
+plantData = ExtResource("2_ycii3")
+metadata/_custom_type_script = "uid://cbffgljbv870t"

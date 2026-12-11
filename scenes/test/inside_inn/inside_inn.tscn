@@ -1,0 +1,168 @@
+[gd_scene format=3 uid="uid://b1wb2audx3tyh"]
+
+[ext_resource type="Script" uid="uid://c4delk8eiafgy" path="res://scenes/test/inside_inn/inside_inn.gd" id="1_inn"]
+[ext_resource type="Script" uid="uid://bcqb5r7vud4kp" path="res://scenes/test/inside_inn/inn_zone_overlay.gd" id="2_zone"]
+[ext_resource type="Script" uid="uid://b0fkmmuclgq7j" path="res://scenes/test/inside_inn/inn_build_preview.gd" id="3_preview"]
+[ext_resource type="PackedScene" uid="uid://bsxn7cy2xyh0n" path="res://scenes/characters/player/player.tscn" id="4_player"]
+[ext_resource type="PackedScene" uid="uid://x2smih5vca81" path="res://ui/game/main_ui.tscn" id="5_ui"]
+[ext_resource type="PackedScene" uid="uid://bcga5q86jitjr" path="res://ui/objects/build_ui.tscn" id="6_build"]
+[ext_resource type="Script" uid="uid://di8icli6qbdpc" path="res://addons/war3tilemaplayer/node.gd" id="7_war3"]
+[ext_resource type="TileSet" uid="uid://bv2hbcv6ngn6j" path="res://tilesets/custom_tilesets.tres" id="8_ground"]
+[ext_resource type="PackedScene" uid="uid://bchjg8aw88i8v" path="res://ui/objects/stove_ui.tscn" id="10_stove_ui"]
+[ext_resource type="PackedScene" path="res://ui/objects/cupboard_ui.tscn" id="11_cupboard_ui"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="12_theme"]
+[ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="13_font"]
+
+[node name="InsideInn" type="Node2D" unique_id=802952690]
+y_sort_enabled = true
+script = ExtResource("1_inn")
+
+[node name="Background" type="CanvasLayer" parent="." unique_id=1909115821]
+layer = -10
+
+[node name="Color" type="ColorRect" parent="Background" unique_id=1368157117]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.055, 0.06, 0.075, 1)
+
+[node name="TileMap" type="Node2D" parent="." unique_id=1190575515]
+
+[node name="InsideGround" type="Node2D" parent="TileMap" unique_id=817112715]
+z_index = -6
+script = ExtResource("7_war3")
+tile_set = ExtResource("8_ground")
+metadata/_custom_type_script = "uid://di8icli6qbdpc"
+
+[node name="_layer_0" type="TileMapLayer" parent="TileMap/InsideGround" unique_id=984598358]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_1" type="TileMapLayer" parent="TileMap/InsideGround" unique_id=1747938692]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_2" type="TileMapLayer" parent="TileMap/InsideGround" unique_id=1066556811]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_3" type="TileMapLayer" parent="TileMap/InsideGround" unique_id=1534848006]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="KitchenZone" type="Node2D" parent="TileMap" unique_id=1887439585]
+z_index = -6
+script = ExtResource("7_war3")
+tile_set = ExtResource("8_ground")
+metadata/_custom_type_script = "uid://di8icli6qbdpc"
+
+[node name="_layer_0" type="TileMapLayer" parent="TileMap/KitchenZone" unique_id=1205961255]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_1" type="TileMapLayer" parent="TileMap/KitchenZone" unique_id=836117221]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_2" type="TileMapLayer" parent="TileMap/KitchenZone" unique_id=2147110246]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_3" type="TileMapLayer" parent="TileMap/KitchenZone" unique_id=1895065931]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="OperatingZone" type="Node2D" parent="TileMap" unique_id=1768263401]
+z_index = -6
+script = ExtResource("7_war3")
+tile_set = ExtResource("8_ground")
+metadata/_custom_type_script = "uid://di8icli6qbdpc"
+
+[node name="_layer_0" type="TileMapLayer" parent="TileMap/OperatingZone" unique_id=1719539905]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_1" type="TileMapLayer" parent="TileMap/OperatingZone" unique_id=1344774592]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_2" type="TileMapLayer" parent="TileMap/OperatingZone" unique_id=10302874]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="_layer_3" type="TileMapLayer" parent="TileMap/OperatingZone" unique_id=1318700102]
+tile_set = ExtResource("8_ground")
+collision_enabled = false
+
+[node name="Walls" type="Node2D" parent="." unique_id=1765856152]
+y_sort_enabled = true
+
+[node name="Objects" type="Node2D" parent="." unique_id=1009367005]
+y_sort_enabled = true
+
+[node name="ZoneOverlay" type="Node2D" parent="." unique_id=1007564124]
+z_index = -5
+script = ExtResource("2_zone")
+
+[node name="WallCollision" type="StaticBody2D" parent="." unique_id=967446416]
+collision_mask = 0
+
+[node name="BuildPreview" type="Node2D" parent="." unique_id=1122101238]
+z_index = 100
+script = ExtResource("3_preview")
+
+[node name="EditorCamera" type="Camera2D" parent="." unique_id=1640755784]
+enabled = false
+
+[node name="Player" parent="." unique_id=117244077 instance=ExtResource("4_player")]
+position = Vector2(96, 48)
+
+[node name="Camera2D" type="Camera2D" parent="Player" unique_id=373214726]
+
+[node name="GameUI" parent="Player" unique_id=1902006047 instance=ExtResource("5_ui")]
+
+[node name="BuildCanvas" type="CanvasLayer" parent="." unique_id=1248225049]
+layer = 2
+
+[node name="BuildUi" parent="BuildCanvas" unique_id=941540768 instance=ExtResource("6_build")]
+
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=913196199]
+layer = 3
+
+[node name="StoveUi" parent="UILayer" unique_id=429818874 instance=ExtResource("10_stove_ui")]
+
+[node name="CupboardUi" parent="UILayer" unique_id=1444102690 instance=ExtResource("11_cupboard_ui")]
+
+[node name="PromptLayer" type="CanvasLayer" parent="." unique_id=320048244]
+
+[node name="Prompt" type="PanelContainer" parent="PromptLayer" unique_id=588175566]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -110.0
+offset_top = -86.0
+offset_right = 110.0
+offset_bottom = -54.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme = ExtResource("12_theme")
+theme_type_variation = &"WoodPanel"
+
+[node name="Margin" type="MarginContainer" parent="PromptLayer/Prompt" unique_id=1086963329]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="PromptLayer/Prompt/Margin" unique_id=1742302037]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_fonts/font = ExtResource("13_font")
+theme_override_font_sizes/font_size = 14
+text = "按空格交互"
+horizontal_alignment = 1
+vertical_alignment = 1

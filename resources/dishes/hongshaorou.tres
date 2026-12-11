@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://dur4o6k8rcjw6"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_0qyne"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_bdu80"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mmaag"]
+atlas = ExtResource("1_0qyne")
+region = Rect2(64, 0, 32, 32)
+
+[resource]
+script = ExtResource("2_bdu80")
+itemId = 10
+itemName = "新法红烧肉"
+itemTexture = SubResource("AtlasTexture_mmaag")
+kind = 1
+metadata/_custom_type_script = "uid://cbffgljbv870t"

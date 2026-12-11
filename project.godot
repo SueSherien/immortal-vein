@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Immortal Vein"
+run/main_scene="res://scenes/test/testworld/testworld.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -18,6 +19,10 @@ config/icon="res://icon.svg"
 
 TimeManager="*uid://xn1fs2d5xnno"
 FarmManager="*uid://dft8ns1ml3poo"
+InnManager="*res://scripts/inn_manager.gd"
+SceneRouter="*res://scripts/scene_router.gd"
+CookingManager="*res://scripts/cooking_manager.gd"
+GroundItemManager="*res://scripts/ground_item_manager.gd"
 
 [display]
 
@@ -34,7 +39,7 @@ project/assembly_name="Immortal Vein"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/war3tilemaplayer/plugin.cfg")
+enabled=PackedStringArray("res://addons/war3tilemaplayer/plugin.cfg", "res://addons/item_id_assigner/plugin.cfg")
 
 [file_customization]
 

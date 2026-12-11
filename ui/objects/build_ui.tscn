@@ -1,0 +1,422 @@
+[gd_scene format=3 uid="uid://bcga5q86jitjr"]
+
+[ext_resource type="Script" uid="uid://delmefsj8xlgs" path="res://ui/objects/build_ui.gd" id="1_build"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="2_theme"]
+[ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="3_font"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_category"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_wall"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_floor"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_zone"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_brush"]
+
+[node name="BuildUi" type="Control" unique_id=837441091]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_build")
+
+[node name="CategoryPanel" type="PanelContainer" parent="." unique_id=1540103948]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -354.0
+offset_right = 183.0
+grow_vertical = 0
+theme = ExtResource("2_theme")
+theme_type_variation = &"WoodPanel"
+
+[node name="MarginContainer" type="MarginContainer" parent="CategoryPanel" unique_id=125832279]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="CategoryPanel/MarginContainer" unique_id=1713138099]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TitleLabel" type="Label" parent="CategoryPanel/MarginContainer/VBox" unique_id=560960345]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 17
+text = "客栈建造"
+
+[node name="CategoryGrid" type="GridContainer" parent="CategoryPanel/MarginContainer/VBox" unique_id=176514058]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="WallButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=521431990]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "墙体"
+
+[node name="FloorButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=2100082461]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "地板"
+
+[node name="EquipmentButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=891842242]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "设备"
+
+[node name="DecorationButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=616432159]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "装饰"
+
+[node name="ZoneButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=1896334872]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "区域划分"
+
+[node name="KitchenButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=2095273370]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "厨房用品"
+
+[node name="OperatingButton" type="Button" parent="CategoryPanel/MarginContainer/VBox/CategoryGrid" unique_id=1727812091]
+custom_minimum_size = Vector2(70, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 14
+toggle_mode = true
+button_group = SubResource("ButtonGroup_category")
+text = "经营用品"
+
+[node name="RemainingLabel" type="Label" parent="CategoryPanel/MarginContainer/VBox" unique_id=300599619]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.33, 0.12, 0.05, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "剩余可放置地板：500 / 500"
+
+[node name="HintLabel" type="Label" parent="CategoryPanel/MarginContainer/VBox" unique_id=317512112]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.25, 0.18, 0.12, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 12
+text = "左键放置 / 勾选删除按钮后点击删除"
+autowrap_mode = 3
+
+[node name="Separator" type="HSeparator" parent="CategoryPanel/MarginContainer/VBox" unique_id=963561204]
+layout_mode = 2
+
+[node name="SaveButton" type="Button" parent="CategoryPanel/MarginContainer/VBox" unique_id=1412767935]
+custom_minimum_size = Vector2(138, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "保存布局"
+
+[node name="RestoreButton" type="Button" parent="CategoryPanel/MarginContainer/VBox" unique_id=1971217684]
+custom_minimum_size = Vector2(138, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "恢复初始布局"
+
+[node name="ExitButton" type="Button" parent="CategoryPanel/MarginContainer/VBox" unique_id=1854765884]
+custom_minimum_size = Vector2(138, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "退出建造模式"
+
+[node name="StatusLabel" type="Label" parent="CategoryPanel/MarginContainer/VBox" unique_id=370050642]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.45, 0.15, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+
+[node name="DetailsPanel" type="PanelContainer" parent="." unique_id=1770905659]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -293.0
+offset_top = -143.0
+offset_right = -87.0
+grow_horizontal = 2
+grow_vertical = 0
+theme = ExtResource("2_theme")
+theme_type_variation = &"WoodPanel"
+
+[node name="MarginContainer" type="MarginContainer" parent="DetailsPanel" unique_id=684608077]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="DetailsPanel/MarginContainer" unique_id=993265086]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="DetailsPanel/MarginContainer/VBox" unique_id=273369203]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 16
+text = "地板"
+
+[node name="WallGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=3527317]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="TallWallButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/WallGrid" unique_id=1527801800]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_wall")
+text = "高墙（背面）"
+
+[node name="ShortWallButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/WallGrid" unique_id=750031982]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_wall")
+text = "矮墙（正面/内部）"
+
+[node name="FloorGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=1169203972]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="WoodFloorButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/FloorGrid" unique_id=437853581]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_floor")
+text = "木地板"
+
+[node name="StoneFloorButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/FloorGrid" unique_id=629626959]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_floor")
+text = "石板"
+
+[node name="EquipmentGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=460979883]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="DetailsPanel/MarginContainer/VBox/EquipmentGrid" unique_id=1413329049]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.22, 0.15, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "暂未开放"
+
+[node name="DecorationGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=972778694]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="DetailsPanel/MarginContainer/VBox/DecorationGrid" unique_id=728820100]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.22, 0.15, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "暂未开放"
+
+[node name="ZoneGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=9651138]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="KitchenZoneButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/ZoneGrid" unique_id=1622285865]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_zone")
+text = "厨房区（蓝色）"
+
+[node name="OperatingZoneButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/ZoneGrid" unique_id=1369255826]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_zone")
+text = "经营区（橙色）"
+
+[node name="KitchenGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=1759122503]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="OperatingGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=1586105411]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="BrushLabel" type="Label" parent="DetailsPanel/MarginContainer/VBox" unique_id=194366990]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.14, 0.07, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 12
+text = "笔刷大小"
+
+[node name="BrushGrid" type="GridContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=258905097]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="Brush1Button" type="Button" parent="DetailsPanel/MarginContainer/VBox/BrushGrid" unique_id=153045416]
+custom_minimum_size = Vector2(58, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_brush")
+text = "1×1"
+
+[node name="Brush2Button" type="Button" parent="DetailsPanel/MarginContainer/VBox/BrushGrid" unique_id=510282749]
+custom_minimum_size = Vector2(58, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_brush")
+text = "2×2"
+
+[node name="Brush4Button" type="Button" parent="DetailsPanel/MarginContainer/VBox/BrushGrid" unique_id=1111537275]
+custom_minimum_size = Vector2(58, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_group = SubResource("ButtonGroup_brush")
+text = "4×4"
+
+[node name="DeleteButton" type="Button" parent="DetailsPanel/MarginContainer/VBox" unique_id=1297858726]
+visible = false
+custom_minimum_size = Vector2(186, 28)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+text = "删除地板"
+
+[node name="MoveGrid" type="VBoxContainer" parent="DetailsPanel/MarginContainer/VBox" unique_id=80704488]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StoreButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/MoveGrid" unique_id=767601368]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+disabled = true
+text = "收纳（暂未开放）"
+
+[node name="RemoveButton" type="Button" parent="DetailsPanel/MarginContainer/VBox/MoveGrid" unique_id=304321641]
+custom_minimum_size = Vector2(186, 30)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 13
+text = "拆除"
+
+[node name="DescriptionLabel" type="Label" parent="DetailsPanel/MarginContainer/VBox" unique_id=143721342]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.14, 0.07, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 12
+text = "左键铺设木地板，右键拆除。"
+autowrap_mode = 3

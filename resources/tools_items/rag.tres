@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ToolData" format=3]
+
+[ext_resource type="Script" path="res://resources/tools_items/tool_data.gd" id="1_tool"]
+
+[resource]
+script = ExtResource("1_tool")
+itemId = 20
+itemName = "抹布"
+kind = 2
+maxStack = 1
+description = "清理脏桌面"
+toolType = 5
+useAnimation = ""

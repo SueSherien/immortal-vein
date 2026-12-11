@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://cvcmcurgs7rra"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_prljy"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_uhrb8"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mmaag"]
+atlas = ExtResource("1_prljy")
+region = Rect2(224, 64, 32, 32)
+
+[resource]
+script = ExtResource("2_uhrb8")
+itemId = 12
+itemName = "五花肉"
+itemTexture = SubResource("AtlasTexture_mmaag")
+kind = 5
+value = 12
+metadata/_custom_type_script = "uid://cbffgljbv870t"

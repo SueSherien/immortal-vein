@@ -1,10 +1,10 @@
 [gd_scene format=3 uid="uid://kjou1og6hr4m"]
 
-[ext_resource type="Texture2D" uid="uid://btmbkoxkuctem" path="res://assets/charecters/human_shadow.png" id="2_hj2s4"]
-[ext_resource type="Texture2D" uid="uid://d1tw1p6btionw" path="res://assets/charecters/cloth_human_suit_idle_0.png" id="3_mcsrl"]
-[ext_resource type="Texture2D" uid="uid://cel220bcqaljc" path="res://assets/charecters/char_human_heads_idle_0.png" id="4_kxvfy"]
-[ext_resource type="Texture2D" uid="uid://cwnk1tf2eerft" path="res://assets/charecters/char_human_eyes_idle_0.png" id="5_4j1v5"]
-[ext_resource type="Texture2D" uid="uid://bauqcjo201mw7" path="res://assets/charecters/char_human_hairs_idle_0.png" id="6_dtek7"]
+[ext_resource type="Texture2D" uid="uid://btmbkoxkuctem" path="res://assets/characters/human_shadow.png" id="2_hj2s4"]
+[ext_resource type="Texture2D" uid="uid://d1tw1p6btionw" path="res://assets/characters/cloth_human_suit_idle_0.png" id="3_mcsrl"]
+[ext_resource type="Texture2D" uid="uid://cel220bcqaljc" path="res://assets/characters/char_human_heads_idle_0.png" id="4_kxvfy"]
+[ext_resource type="Texture2D" uid="uid://cwnk1tf2eerft" path="res://assets/characters/char_human_eyes_idle_0.png" id="5_4j1v5"]
+[ext_resource type="Texture2D" uid="uid://bauqcjo201mw7" path="res://assets/characters/char_human_hairs_idle_0.png" id="6_dtek7"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_t61fv"]
 radius = 8.0

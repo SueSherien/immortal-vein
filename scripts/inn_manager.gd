@@ -1,0 +1,976 @@
+# inn_manager.gd
+# 客栈建造管理器（Autoload: InnManager）
+# 只保存与场景无关的建造数据，跨场景切换时不会丢失。
+#
+# 坐标约定（等轴测 / 菱形网格）：
+# 本项目所有 (x, y) 都是「菱形地图格」坐标，不是屏幕像素坐标。
+#   - x 轴：沿红色方向，即屏幕右下（每 +1 格，屏幕偏移 (16, 8)）
+#   - y 轴：沿蓝色方向，即屏幕左下（每 +1 格，屏幕偏移 (-16, 8)）
+# 因此：
+#   - 「上方 / 背面」= x 变小 或 y 变小（屏幕偏上）
+#   - 「下方 / 正面」= x 变大 或 y 变大（屏幕偏下）
+#
+# 场景里的 TileSet（custom_tilesets / original_tileset）使用的是 Godot 默认的
+# STACKED 布局，格子索引与上面的菱形坐标不是同一套。数据层面统一使用菱形
+# 坐标，绘制时再用 diamond_to_map_cell() / map_cell_to_diamond() 转换。
+#
+# 可放置物品的占地：PlaceableData.footprint 描述（x, y）方向的格数，
+# 锚点是占地范围的「后角」格（min x, min y），实际覆盖
+# anchor + (0..footprint.x-1, 0..footprint.y-1)。
+extends Node
+
+# 玩家最多可以额外放置的地板数量（不含默认地板）
+const MAX_PLACED_FLOORS: int = 500
+
+# 四个菱形方向（按上、下、左、右的网格含义命名）
+const DIR_X_POS: Vector2i = Vector2i(1, 0)   # 屏幕右下
+const DIR_X_NEG: Vector2i = Vector2i(-1, 0)  # 屏幕左上
+const DIR_Y_POS: Vector2i = Vector2i(0, 1)   # 屏幕左下
+const DIR_Y_NEG: Vector2i = Vector2i(0, -1)  # 屏幕右上
+
+const ALL_DIRS: Array[Vector2i] = [DIR_X_POS, DIR_X_NEG, DIR_Y_POS, DIR_Y_NEG]
+
+# 蓝色可建造区域：24×24 格。
+# 黄色默认地板位于它的「正前缘」（y 最大的一侧），入口在区域之外。
+# x ∈ [-8, 15]，y ∈ [-22, 1]
+const BUILD_ZONE: Rect2i = Rect2i(-8, -22, 24, 24)
+
+# 黄色默认地板：x ∈ [5, 8]，y ∈ [0, 1]，共 4×2 格（沿 x 方向 4 格，沿 y 方向 2 格）。
+const DEFAULT_FLOOR_RECT: Rect2i = Rect2i(5, 0, 4, 2)
+
+# 红色入口/出口：x ∈ [5, 8]，y ∈ [2, 3]，共 4×2 格，紧贴默认地板的下方（+y）。
+const ENTRANCE_RECT: Rect2i = Rect2i(5, 2, 4, 2)
+
+# 墙体高度类型
+const WALL_VARIANT_TALL: int = 0
+const WALL_VARIANT_SHORT: int = 1
+
+# 逻辑区域
+enum Zone {
+	NONE,
+	KITCHEN,    # 蓝色厨房区
+	OPERATING,  # 橙色经营区
+}
+
+# 地板样式
+const FLOOR_STYLE_WOOD: int = 0
+const FLOOR_STYLE_STONE: int = 1
+
+const SAVE_PATH: String = "user://inn_layout.json"
+
+# 可放置类物品资源目录（PlaceableData）。新增 .tres 后自动被扫描加载。
+const PLACEABLE_DIR: String = "res://resources/objects_placeables"
+
+# 玩家在蓝色区域手动铺设的地板：Vector2i -> FLOOR_STYLE_*
+var placed_floors: Dictionary = {}
+
+# 玩家手动放置的墙：Vector2i -> WALL_VARIANT_*
+var manual_walls: Dictionary = {}
+
+# 逻辑区域：Vector2i -> Zone
+var zones: Dictionary = {}
+
+# 放置的可放置物品：锚点(后角) -> PlaceableData.itemId
+var objects: Dictionary = {}
+
+# 已放置物品是否使用镜像贴图：锚点 -> true
+var mirrored_objects: Dictionary = {}
+
+# 占地占用表：任意占地格 -> 锚点。用于 O(1) 重叠检测与拆除反查。
+var occupancy: Dictionary = {}
+
+# 储物柜库存：锚点 -> Inventory（内存中保留，存档只保存布局）
+var storage_inventories: Dictionary = {}
+
+# 桌子组合：桌子锚点 -> [椅子锚点]；椅子锚点 -> 桌子锚点
+var table_chairs: Dictionary = {}
+var chair_tables: Dictionary = {}
+
+# 本次编辑开始时的布局快照
+var _snapshot_floors: Dictionary = {}
+var _snapshot_walls: Dictionary = {}
+var _snapshot_zones: Dictionary = {}
+var _snapshot_objects: Dictionary = {}
+var _snapshot_mirrored: Dictionary = {}
+var _loaded_from_disk: bool = false
+
+var _placeables: Array[PlaceableData] = []
+var _placeables_loaded: bool = false
+
+# ==================== 坐标转换 ====================
+# 菱形坐标 -> TileMapLayer（STACKED）格子坐标
+func diamond_to_map_cell(cell: Vector2i) -> Vector2i:
+	return Vector2i(floori((cell.x - cell.y) / 2.0), cell.x + cell.y)
+
+# TileMapLayer（STACKED）格子坐标 -> 菱形坐标
+func map_cell_to_diamond(cell: Vector2i) -> Vector2i:
+	var diff: int = 2 * cell.x + (cell.y & 1)
+	return Vector2i((cell.y + diff) / 2, (cell.y - diff) / 2)
+
+# ==================== 可放置物品数据 ====================
+# 扫描 resources/objects_placeables/ 下的所有 PlaceableData，方便统一管理未来素材
+func _ensure_placeables_loaded() -> void:
+	if _placeables_loaded:
+		return
+	_placeables_loaded = true
+	var dir := DirAccess.open(PLACEABLE_DIR)
+	if dir == null:
+		push_warning("InnManager: 无法读取可放置物品目录 %s" % PLACEABLE_DIR)
+		return
+	dir.list_dir_begin()
+	var file := dir.get_next()
+	while file != "":
+		if not dir.current_is_dir() and file.ends_with(".tres"):
+			var res = load("%s/%s" % [PLACEABLE_DIR, file])
+			if res is PlaceableData:
+				_placeables.append(res)
+		file = dir.get_next()
+	dir.list_dir_end()
+	_placeables.sort_custom(func(a, b): return a.itemId < b.itemId)
+
+	# 运行时兜底：编辑器插件已自动分配唯一 ID，这里再检测一次重复
+	var seen_ids: Dictionary = {}
+	for data in _placeables:
+		if seen_ids.has(data.itemId):
+			push_warning("InnManager: PlaceableData.itemId 重复: %d（%s / %s）" % [
+				data.itemId,
+				seen_ids[data.itemId],
+				data.resource_path,
+			])
+		else:
+			seen_ids[data.itemId] = data.resource_path
+
+func get_placeable(item_id: int) -> PlaceableData:
+	if item_id <= 0:
+		return null
+	_ensure_placeables_loaded()
+	for data in _placeables:
+		if data.itemId == item_id:
+			return data
+	return null
+
+func get_placeable_list(category: int) -> Array[PlaceableData]:
+	_ensure_placeables_loaded()
+	var result: Array[PlaceableData] = []
+	for data in _placeables:
+		if data.category == category:
+			result.append(data)
+	return result
+
+# ==================== 查询 ====================
+func is_in_build_zone(cell: Vector2i) -> bool:
+	return BUILD_ZONE.has_point(cell)
+
+func is_default_floor(cell: Vector2i) -> bool:
+	return DEFAULT_FLOOR_RECT.has_point(cell)
+
+func is_entrance(cell: Vector2i) -> bool:
+	return ENTRANCE_RECT.has_point(cell)
+
+func has_floor(cell: Vector2i) -> bool:
+	return is_default_floor(cell) or placed_floors.has(cell)
+
+func placed_floor_count() -> int:
+	return placed_floors.size()
+
+func remaining_floor_count() -> int:
+	return maxi(0, MAX_PLACED_FLOORS - placed_floors.size())
+
+# ==================== 地板 ====================
+func can_place_floor(cell: Vector2i) -> bool:
+	if not is_in_build_zone(cell):
+		return false
+	if is_default_floor(cell) or is_entrance(cell):
+		return false
+	if placed_floors.has(cell) or manual_walls.has(cell) or occupancy.has(cell):
+		return false
+	if placed_floors.size() >= MAX_PLACED_FLOORS:
+		return false
+	# 文档要求：新地板必须与已有地板（最终与黄色默认地板）相连。
+	return _has_floor_neighbor(cell)
+
+func place_floor(cell: Vector2i, style: int = FLOOR_STYLE_WOOD) -> bool:
+	# 已铺设地板允许直接替换样式
+	if placed_floors.has(cell):
+		if get_floor_style(cell) != style:
+			placed_floors[cell] = style
+			return true
+		return false
+	if not can_place_floor(cell):
+		return false
+	placed_floors[cell] = style
+	return true
+
+# 地板样式：默认地板固定为木质；已铺设地板返回保存的样式。
+func get_floor_style(cell: Vector2i) -> int:
+	if not placed_floors.has(cell):
+		return FLOOR_STYLE_WOOD
+	var value = placed_floors[cell]
+	if typeof(value) == TYPE_BOOL:
+		return FLOOR_STYLE_WOOD
+	return int(value)
+
+func remove_floor(cell: Vector2i) -> bool:
+	# 地板上的可放置物品一并移除，避免出现悬空家具
+	if occupancy.has(cell):
+		_remove_object_at_cell(cell)
+	if not placed_floors.erase(cell):
+		return false
+	zones.erase(cell)
+	return true
+
+# ==================== 地板笔刷（1×1 / 2×2 / 4×4） ====================
+func _can_floor_cell_ignore_adjacency(cell: Vector2i) -> bool:
+	if not is_in_build_zone(cell):
+		return false
+	if is_default_floor(cell) or is_entrance(cell):
+		return false
+	if placed_floors.has(cell) or manual_walls.has(cell) or occupancy.has(cell):
+		return false
+	return true
+
+# 笔刷内至少有一格可放（或可替换样式），并且整块与已有地板相连
+func can_place_floor_block(cells: Array[Vector2i]) -> bool:
+	var any_replaceable := false
+	for cell in cells:
+		if placed_floors.has(cell):
+			any_replaceable = true
+			break
+	# 达到上限后仍允许替换已有地板的样式
+	if placed_floors.size() >= MAX_PLACED_FLOORS and not any_replaceable:
+		return false
+	var any := false
+	var connected := false
+	for cell in cells:
+		# 已铺设地板也算有效操作：可以直接替换成另一种地板样式
+		if _can_floor_cell_ignore_adjacency(cell) or placed_floors.has(cell):
+			any = true
+		# 笔刷内已有地板（默认 / 已铺设）也算作连接点
+		if has_floor(cell):
+			connected = true
+		for dir in ALL_DIRS:
+			var neighbor := cell + dir
+			if not cells.has(neighbor) and has_floor(neighbor):
+				connected = true
+	return any and connected
+
+func place_floor_block(cells: Array[Vector2i], style: int = FLOOR_STYLE_WOOD) -> bool:
+	if not can_place_floor_block(cells):
+		return false
+	var changed := false
+	for cell in cells:
+		# 已有地板：直接把样式替换成当前选择
+		if placed_floors.has(cell):
+			if get_floor_style(cell) != style:
+				placed_floors[cell] = style
+				changed = true
+			continue
+		if not _can_floor_cell_ignore_adjacency(cell):
+			continue
+		if placed_floors.size() >= MAX_PLACED_FLOORS:
+			break
+		placed_floors[cell] = style
+		changed = true
+	return changed
+
+func remove_floor_block(cells: Array[Vector2i]) -> bool:
+	var changed := false
+	for cell in cells:
+		if remove_floor(cell):
+			changed = true
+	return changed
+
+func _has_floor_neighbor(cell: Vector2i) -> bool:
+	for dir in ALL_DIRS:
+		if has_floor(cell + dir):
+			return true
+	return false
+
+# ==================== 手动墙 ====================
+func can_place_wall(cell: Vector2i) -> bool:
+	if not is_in_build_zone(cell):
+		return false
+	# 没有地板的黑色区域不能放置任何东西
+	if not has_floor(cell):
+		return false
+	# 默认地板与入口不允许改动
+	if is_default_floor(cell) or is_entrance(cell):
+		return false
+	if occupancy.has(cell):
+		return false
+	return true
+
+func place_wall(cell: Vector2i, variant: int) -> bool:
+	if not can_place_wall(cell):
+		return false
+	manual_walls[cell] = variant
+	return true
+
+func remove_wall(cell: Vector2i) -> bool:
+	return manual_walls.erase(cell)
+
+# ==================== 逻辑区域 ====================
+func zone_at(cell: Vector2i) -> int:
+	return int(zones.get(cell, Zone.NONE))
+
+func can_paint_zone(cell: Vector2i) -> bool:
+	if not has_floor(cell):
+		return false
+	# 有装备的格子不允许改区域，避免出现装备落在错误区域
+	if occupancy.has(cell):
+		return false
+	return true
+
+func paint_zone(cell: Vector2i, zone: int) -> bool:
+	if zone == Zone.NONE:
+		return erase_zone(cell)
+	if not can_paint_zone(cell):
+		return false
+	if zone_at(cell) == zone:
+		return false
+	zones[cell] = zone
+	return true
+
+func erase_zone(cell: Vector2i) -> bool:
+	if not zones.has(cell):
+		return false
+	zones.erase(cell)
+	return true
+
+func paint_zone_block(cells: Array[Vector2i], zone: int) -> bool:
+	var changed := false
+	for cell in cells:
+		if paint_zone(cell, zone):
+			changed = true
+	return changed
+
+func erase_zone_block(cells: Array[Vector2i]) -> bool:
+	var changed := false
+	for cell in cells:
+		if erase_zone(cell):
+			changed = true
+	return changed
+
+# ==================== 可放置物品 ====================
+# 返回点击格对应的物品锚点；没有物品时返回 (-1,-1)
+func object_anchor_at(cell: Vector2i) -> Vector2i:
+	return occupancy.get(cell, Vector2i(-1, -1))
+
+func object_id_at(cell: Vector2i) -> int:
+	var anchor := object_anchor_at(cell)
+	if anchor.x < 0:
+		return 0
+	return int(objects.get(anchor, 0))
+
+# 把鼠标所在格当作占地范围的「中心格」，反推出后角锚点。
+# 这样放置时鼠标指针会落在实际占地面积的中心附近。
+func object_anchor_for_center(center_cell: Vector2i, data: PlaceableData, mirrored: bool = false) -> Vector2i:
+	if data == null:
+		return center_cell
+	var footprint := data.get_footprint_mirrored(mirrored)
+	return center_cell - Vector2i(
+		floori((footprint.x - 1) / 2.0),
+		floori((footprint.y - 1) / 2.0)
+	)
+
+# ==================== 桌子 / 椅子 ====================
+func is_table(data: PlaceableData) -> bool:
+	return data != null and data.role == PlaceableData.Role.TABLE
+
+func is_chair(data: PlaceableData) -> bool:
+	return data != null and data.role == PlaceableData.Role.CHAIR
+
+# 桌子独占 ZOC：桌子 footprint 向四周各扩 1 格（2×2 桌子 → 4×4 ZOC）
+func table_zoc_rect(anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> Rect2i:
+	return Rect2i(anchor - Vector2i.ONE, data.get_footprint_mirrored(mirrored) + Vector2i(2, 2))
+
+func table_zoc_cells(anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> Array[Vector2i]:
+	var rect := table_zoc_rect(anchor, data, mirrored)
+	var cells: Array[Vector2i] = []
+	for x in range(rect.position.x, rect.end.x):
+		for y in range(rect.position.y, rect.end.y):
+			cells.append(Vector2i(x, y))
+	return cells
+
+# 椅子所在边：必须紧贴桌子的一条边，且整把椅子不超出桌子该边的范围。
+# 普通 2×1 椅子只能放上 / 下边；镜像后 1×2 椅子可以放左 / 右边。
+func chair_side_of(table_anchor: Vector2i, table_data: PlaceableData, chair_anchor: Vector2i, chair_footprint: Vector2i = Vector2i.ZERO, table_mirrored: bool = false) -> StringName:
+	var table_fp := table_data.get_footprint_mirrored(table_mirrored)
+	var cw := chair_footprint.x if chair_footprint.x > 0 else table_fp.x
+	var ch := chair_footprint.y if chair_footprint.y > 0 else 1
+	var within_x := chair_anchor.x >= table_anchor.x and chair_anchor.x + cw <= table_anchor.x + table_fp.x
+	var within_y := chair_anchor.y >= table_anchor.y and chair_anchor.y + ch <= table_anchor.y + table_fp.y
+	if within_x and chair_anchor.y + ch == table_anchor.y:
+		return &"top"
+	if within_x and chair_anchor.y == table_anchor.y + table_fp.y:
+		return &"bottom"
+	if within_y and chair_anchor.x + cw == table_anchor.x:
+		return &"left"
+	if within_y and chair_anchor.x == table_anchor.x + table_fp.x:
+		return &"right"
+	return &""
+
+func _opposite_side(side: StringName) -> StringName:
+	match side:
+		&"top":
+			return &"bottom"
+		&"bottom":
+			return &"top"
+		&"left":
+			return &"right"
+		&"right":
+			return &"left"
+	return &""
+
+func table_at_zoc_cell(cell: Vector2i) -> Vector2i:
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if is_table(data) and table_zoc_rect(anchor, data, is_object_mirrored(anchor)).has_point(cell):
+			return anchor
+	return Vector2i(-1, -1)
+
+func table_chair_count(table_anchor: Vector2i) -> int:
+	return (table_chairs.get(table_anchor, []) as Array).size()
+
+# 镜像整组时，椅子相对桌子的位置也要做同样的水平镜像。
+# 屏幕水平镜像在菱形坐标中相当于绕桌子中心交换 x / y 方向。
+func mirror_group_rel(rel: Vector2i, table_footprint: Vector2i) -> Vector2i:
+	var half := float(table_footprint.x - table_footprint.y) * 0.5
+	return Vector2i(roundi(float(rel.y) + half), roundi(float(rel.x) - half))
+
+
+
+# 校验整个 footprint 是否都能放置（ignore_cells 用于整体移动时忽略自身占用）
+func can_place_object(anchor: Vector2i, data: PlaceableData, ignore_cells: Array[Vector2i] = [], mirrored: bool = false) -> bool:
+	if data == null or data.scene == null:
+		return false
+	if occupancy.has(anchor) and not ignore_cells.has(anchor):
+		return false
+	for cell in data.footprint_cells_mirrored(anchor, mirrored):
+		if not has_floor(cell):
+			return false
+		if occupancy.has(cell) and not ignore_cells.has(cell):
+			return false
+		if manual_walls.has(cell):
+			return false
+		if data.requiredZone != PlaceableData.RequiredZone.NONE:
+			if zone_at(cell) != int(data.requiredZone):
+				return false
+
+	if is_table(data):
+		# 桌子的整个 ZOC 必须为空（包括已放置的椅子）
+		for zoc_cell in table_zoc_cells(anchor, data, mirrored):
+			if occupancy.has(zoc_cell) and not ignore_cells.has(zoc_cell):
+				return false
+	elif is_chair(data):
+		var table_anchor := table_at_zoc_cell(anchor)
+		if table_anchor.x >= 0:
+			var table_data := get_placeable(int(objects[table_anchor]))
+			var table_mirrored := is_object_mirrored(table_anchor)
+			var side := chair_side_of(table_anchor, table_data, anchor, data.get_footprint_mirrored(mirrored), table_mirrored)
+			if side == &"":
+				return false
+			# 椅子必须完整落在 ZOC 内，且两张椅子必须位于相对的两条边
+			var zoc := table_zoc_rect(table_anchor, table_data, table_mirrored)
+			for chair_cell in data.footprint_cells_mirrored(anchor, mirrored):
+				if not zoc.has_point(chair_cell):
+					return false
+			var chairs: Array = table_chairs.get(table_anchor, [])
+			if chairs.size() >= 2:
+				return false
+			if chairs.size() == 1:
+				var other_data := get_placeable(int(objects.get(chairs[0], 0)))
+				var other_mirrored := is_object_mirrored(chairs[0])
+				var other_fp := other_data.get_footprint_mirrored(other_mirrored) if other_data != null else Vector2i.ZERO
+				var other_side := chair_side_of(table_anchor, table_data, chairs[0], other_fp, table_mirrored)
+				if other_side != _opposite_side(side):
+					return false
+	else:
+		# 非椅子物品不能放进任何桌子的 ZOC
+		for cell in data.footprint_cells_mirrored(anchor, mirrored):
+			if table_at_zoc_cell(cell).x >= 0:
+				return false
+
+	return true
+
+func place_object(anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> bool:
+	if not can_place_object(anchor, data, [], mirrored):
+		return false
+	objects[anchor] = data.itemId
+	if mirrored:
+		mirrored_objects[anchor] = true
+	else:
+		mirrored_objects.erase(anchor)
+	for cell in data.footprint_cells_mirrored(anchor, mirrored):
+		occupancy[cell] = anchor
+
+	if is_table(data):
+		table_chairs[anchor] = []
+	elif is_chair(data):
+		var table_anchor := table_at_zoc_cell(anchor)
+		if table_anchor.x >= 0:
+			chair_tables[anchor] = table_anchor
+			if not table_chairs.has(table_anchor):
+				table_chairs[table_anchor] = []
+			table_chairs[table_anchor].append(anchor)
+
+	if data.is_storage():
+		if not storage_inventories.has(anchor):
+			storage_inventories[anchor] = Inventory.new()
+		var inventory: Inventory = storage_inventories[anchor]
+		inventory.ensureSlotCount(data.storageCapacity)
+		inventory.sanitizeSlots()
+	return true
+
+# 点击 footprint 内任意一格都能拆除整个物品
+func remove_object(cell: Vector2i) -> bool:
+	var anchor := object_anchor_at(cell)
+	if anchor.x < 0:
+		return false
+	_remove_object_at_cell(cell)
+	return true
+
+func get_storage_inventory(anchor: Vector2i) -> Inventory:
+	return storage_inventories.get(anchor, null)
+
+func is_object_mirrored(anchor: Vector2i) -> bool:
+	return bool(mirrored_objects.get(anchor, false))
+
+func _remove_object_at_cell(cell: Vector2i) -> void:
+	var anchor := object_anchor_at(cell)
+	if anchor.x < 0:
+		return
+	var data := get_placeable(int(objects.get(anchor, 0)))
+	_remove_single_object(anchor, data)
+
+func _remove_single_object(anchor: Vector2i, data: PlaceableData) -> void:
+	var mirrored := is_object_mirrored(anchor)
+	if is_table(data):
+		# 桌子移除时连同组合里的椅子一起移除
+		var chairs: Array = (table_chairs.get(anchor, []) as Array).duplicate()
+		for chair_anchor in chairs:
+			var chair_data := get_placeable(int(objects.get(chair_anchor, 0)))
+			_remove_single_object(chair_anchor, chair_data)
+		table_chairs.erase(anchor)
+	elif is_chair(data):
+		var table_anchor: Vector2i = chair_tables.get(anchor, Vector2i(-1, -1))
+		if table_anchor.x >= 0:
+			var chairs: Array = table_chairs.get(table_anchor, [])
+			chairs.erase(anchor)
+			table_chairs[table_anchor] = chairs
+		chair_tables.erase(anchor)
+
+	if data != null:
+		for cell in data.footprint_cells_mirrored(anchor, mirrored):
+			occupancy.erase(cell)
+	else:
+		occupancy.erase(anchor)
+	objects.erase(anchor)
+	mirrored_objects.erase(anchor)
+	storage_inventories.erase(anchor)
+
+# ==================== 物品整体移动 ====================
+# 拿起物品：从布局中移除并返回移动数据（桌子会带上组合里的椅子）
+func pick_up_object(cell: Vector2i) -> Dictionary:
+	var anchor := object_anchor_at(cell)
+	if anchor.x < 0:
+		return {}
+	var data := get_placeable(int(objects.get(anchor, 0)))
+	if data == null:
+		return {}
+
+	if is_table(data):
+		var table_mirrored := is_object_mirrored(anchor)
+		var chairs: Array = []
+		for chair_anchor in table_chairs.get(anchor, []):
+			var chair_id := int(objects.get(chair_anchor, 0))
+			chairs.append({
+				"rel": chair_anchor - anchor,
+				"id": chair_id,
+				"mirrored": is_object_mirrored(chair_anchor),
+			})
+		var chair_anchors: Array = (table_chairs.get(anchor, []) as Array).duplicate()
+		for chair_anchor in chair_anchors:
+			var chair_data := get_placeable(int(objects.get(chair_anchor, 0)))
+			_remove_single_object(chair_anchor, chair_data)
+		_remove_single_object(anchor, data)
+		return {
+			"kind": "table",
+			"anchor": anchor,
+			"id": data.itemId,
+			"mirrored": table_mirrored,
+			"chairs": chairs,
+		}
+
+	var inventory: Inventory = storage_inventories.get(anchor, null)
+	var single_mirrored := is_object_mirrored(anchor)
+	_remove_single_object(anchor, data)
+	return {
+		"kind": "single",
+		"anchor": anchor,
+		"id": data.itemId,
+		"mirrored": single_mirrored,
+		"inventory": inventory,
+	}
+
+func can_place_moved_group(group: Dictionary, anchor: Vector2i) -> bool:
+	if group.is_empty():
+		return false
+	var data := get_placeable(int(group["id"]))
+	if data == null:
+		return false
+	var mirrored := bool(group.get("mirrored", false))
+	if not can_place_object(anchor, data, [], mirrored):
+		return false
+	if group["kind"] == "table":
+		for chair in group.get("chairs", []):
+			var chair_data := get_placeable(int(chair["id"]))
+			var chair_anchor: Vector2i = anchor + Vector2i(chair["rel"])
+			if not can_place_object(chair_anchor, chair_data, [], bool(chair.get("mirrored", false))):
+				return false
+	return true
+
+func place_moved_group(group: Dictionary, anchor: Vector2i) -> bool:
+	if not can_place_moved_group(group, anchor):
+		return false
+	var data := get_placeable(int(group["id"]))
+	if group["kind"] == "single":
+		if not place_object(anchor, data, bool(group.get("mirrored", false))):
+			return false
+		if group.get("inventory") != null:
+			storage_inventories[anchor] = group["inventory"]
+		return true
+
+	# 桌子 + 椅子整体放置
+	if not place_object(anchor, data, bool(group.get("mirrored", false))):
+		return false
+	for chair in group.get("chairs", []):
+		var chair_data := get_placeable(int(chair["id"]))
+		var chair_anchor: Vector2i = anchor + Vector2i(chair["rel"])
+		if not place_object(chair_anchor, chair_data, bool(chair.get("mirrored", false))):
+			_remove_single_object(anchor, data)
+			return false
+	return true
+
+func _rebuild_occupancy() -> void:
+	occupancy.clear()
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if data == null:
+			continue
+		for cell in data.footprint_cells_mirrored(anchor, is_object_mirrored(anchor)):
+			occupancy[cell] = anchor
+
+func _rebuild_object_links() -> void:
+	table_chairs.clear()
+	chair_tables.clear()
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if is_table(data):
+			table_chairs[anchor] = []
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if is_chair(data):
+			var table_anchor := table_at_zoc_cell(anchor)
+			if table_anchor.x >= 0:
+				chair_tables[anchor] = table_anchor
+				table_chairs[table_anchor].append(anchor)
+
+# ==================== 地板集合 ====================
+func get_default_floor_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y in range(DEFAULT_FLOOR_RECT.position.y, DEFAULT_FLOOR_RECT.end.y):
+		for x in range(DEFAULT_FLOOR_RECT.position.x, DEFAULT_FLOOR_RECT.end.x):
+			cells.append(Vector2i(x, y))
+	return cells
+
+func get_floor_cells() -> Array[Vector2i]:
+	var cells := get_default_floor_cells()
+	for cell in placed_floors.keys():
+		cells.append(cell)
+	return cells
+
+# ==================== 自动围墙 ====================
+# 返回：Vector2i -> { "tall": bool, "dirs": Array[Vector2i] }
+# dirs 是「从墙格指向相邻地板格」的方向，用于判断墙面的朝向与高矮。
+# 背面（屏幕上方：地板在墙格的 +x 或 +y 方向）用高墙；
+# 正面与内部（地板在墙格的 -x 或 -y 方向）用矮墙。
+func get_auto_walls() -> Dictionary:
+	var walls: Dictionary = {}
+	var floor_cells := get_floor_cells()
+	# 允许生成到区域外两圈，保证贴着区域边缘的地板也有一圈围墙
+	var allowed_zone := BUILD_ZONE.grow(2)
+
+	# 第一遍：紧贴地板四邻的空格生成外圈墙
+	for floor_cell in floor_cells:
+		for offset in ALL_DIRS:
+			var wall_cell: Vector2i = floor_cell + offset
+			if not allowed_zone.has_point(wall_cell):
+				continue
+			if has_floor(wall_cell) or is_entrance(wall_cell) or manual_walls.has(wall_cell):
+				continue
+
+			# 从墙格指向地板格的方向
+			var to_floor: Vector2i = -offset
+			# 背面（屏幕上方）的墙用高墙，正面与内部墙用矮墙。
+			var is_tall: bool = to_floor == DIR_X_POS or to_floor == DIR_Y_POS
+
+			if walls.has(wall_cell):
+				var info: Dictionary = walls[wall_cell]
+				info.dirs.append(to_floor)
+				if not is_tall:
+					info.tall = false
+			else:
+				walls[wall_cell] = {
+					"tall": is_tall,
+					"dirs": [to_floor],
+				}
+
+	# 第二遍：只补「凸出的外拐角」，以地板格的角为准。
+	# 凹角（内侧缺口）本身已经是墙，不再向外补，否则会形成两层厚的墙。
+	for floor_cell in floor_cells:
+		for dx in [-1, 1]:
+			for dy in [-1, 1]:
+				var corner: Vector2i = floor_cell + Vector2i(dx, dy)
+				if not allowed_zone.has_point(corner):
+					continue
+				if walls.has(corner) or has_floor(corner) or is_entrance(corner) or manual_walls.has(corner):
+					continue
+				var edge_x: Vector2i = floor_cell + Vector2i(dx, 0)
+				var edge_y: Vector2i = floor_cell + Vector2i(0, dy)
+				# 两个相邻边都不是地板，才说明这里是地板格凸出来的角
+				if has_floor(edge_x) or has_floor(edge_y):
+					continue
+				# 入口两侧不补角，保持入口畅通
+				if is_entrance(edge_x) or is_entrance(edge_y):
+					continue
+				# 凹角旁边不补，避免出现两层相邻的墙
+				if _is_concave_wall(edge_x) or _is_concave_wall(edge_y):
+					continue
+
+				var corner_tall := false
+				if walls.has(edge_x) and bool((walls[edge_x] as Dictionary).get("tall", true)):
+					corner_tall = true
+				if walls.has(edge_y) and bool((walls[edge_y] as Dictionary).get("tall", true)):
+					corner_tall = true
+				walls[corner] = {
+					"tall": corner_tall,
+					"dirs": [],
+					"corner": true,
+				}
+
+	# 第三遍：房间内部的空洞（四周被地板围住）一律使用矮墙
+	var interior := _find_interior_cells(walls, allowed_zone)
+	for cell in interior.keys():
+		if walls.has(cell):
+			(walls[cell] as Dictionary)["tall"] = false
+
+	# 第四遍：如果一面高墙的正后方（屏幕上方）有地板或矮墙会被它挡住，
+	# 就把这面高墙降为矮墙。这样不规则房间里伸向镜头的高墙就不会遮挡
+	# 后面的矮墙 / 室内地板（等轴测视角的“切开”处理）。
+	var floor_set: Dictionary = {}
+	for cell in floor_cells:
+		floor_set[cell] = true
+	var lowered := true
+	while lowered:
+		lowered = false
+		for cell in walls.keys():
+			var info: Dictionary = walls[cell]
+			if not bool(info.get("tall", true)):
+				continue
+			if _tall_wall_blocks_behind(cell, floor_set, walls):
+				info["tall"] = false
+				lowered = true
+
+	return walls
+
+# 高墙贴图宽度 32px（覆盖同一屏幕列 ±1），高度 128px（16 个 y 单位）。
+const WALL_OCCLUDE_HALF_COLUMNS: int = 1
+const WALL_OCCLUDE_HEIGHT_UNITS: int = 16
+
+# 检查高墙正后方（屏幕上方、贴图覆盖范围内）是否有地板或矮墙。
+# 有的话这面高墙会挡住它们，应当降为矮墙。
+func _tall_wall_blocks_behind(cell: Vector2i, floors: Dictionary, walls: Dictionary) -> bool:
+	var screen_x := cell.x - cell.y
+	var screen_y := cell.x + cell.y
+	for dy in range(1, WALL_OCCLUDE_HEIGHT_UNITS + 1):
+		for dx in range(-WALL_OCCLUDE_HALF_COLUMNS, WALL_OCCLUDE_HALF_COLUMNS + 1):
+			var sx := screen_x + dx
+			var sy := screen_y - dy
+			# 屏幕坐标反推菱形格：x = (sx + sy) / 2, y = (sy - sx) / 2
+			if (sx + sy) % 2 != 0:
+				continue
+			var behind := Vector2i((sx + sy) / 2, (sy - sx) / 2)
+			if floors.has(behind):
+				return true
+			if walls.has(behind) and not bool((walls[behind] as Dictionary).get("tall", true)):
+				return true
+	return false
+
+# 判断一个非地板格是否夹在两段互相垂直的地板边之间（凹角 / 内部洞）。
+# 这类格子已经是墙，如果再从外侧补角就会变成两层墙。
+func _is_concave_wall(cell: Vector2i) -> bool:
+	var has_x_floor := has_floor(cell + DIR_X_POS) or has_floor(cell + DIR_X_NEG)
+	var has_y_floor := has_floor(cell + DIR_Y_POS) or has_floor(cell + DIR_Y_NEG)
+	return has_x_floor and has_y_floor
+
+# 从建造区域外沿洪水填充非地板格，返回无法从外部到达的墙格（内部空洞）。
+func _find_interior_cells(walls: Dictionary, allowed_zone: Rect2i) -> Dictionary:
+	var outer := allowed_zone.grow(2)
+	var exterior: Dictionary = {}
+	var stack: Array[Vector2i] = []
+
+	for x in range(outer.position.x, outer.end.x):
+		stack.append(Vector2i(x, outer.position.y))
+		stack.append(Vector2i(x, outer.end.y - 1))
+	for y in range(outer.position.y, outer.end.y):
+		stack.append(Vector2i(outer.position.x, y))
+		stack.append(Vector2i(outer.end.x - 1, y))
+
+	while not stack.is_empty():
+		var cell: Vector2i = stack.pop_back()
+		if not outer.has_point(cell) or exterior.has(cell) or has_floor(cell):
+			continue
+		exterior[cell] = true
+		for offset in ALL_DIRS:
+			stack.append(cell + offset)
+
+	var interior: Dictionary = {}
+	for cell in walls.keys():
+		if not exterior.has(cell):
+			interior[cell] = true
+	return interior
+
+
+
+# 返回所有需要显示的墙：自动围墙 + 手动墙。
+func get_all_walls() -> Dictionary:
+	var result := get_auto_walls()
+	for cell in manual_walls.keys():
+		result[cell] = {
+			"tall": manual_walls[cell] == WALL_VARIANT_TALL,
+			"dirs": _get_floor_dirs(cell),
+			"manual": true,
+		}
+	return result
+
+func _get_floor_dirs(cell: Vector2i) -> Array[Vector2i]:
+	var dirs: Array[Vector2i] = []
+	for offset in ALL_DIRS:
+		if has_floor(cell + offset):
+			dirs.append(offset)
+	return dirs
+
+# ==================== 编辑快照 ====================
+# 进入编辑模式时记录本次编辑的初始布局
+func begin_edit() -> void:
+	_snapshot_floors = placed_floors.duplicate()
+	_snapshot_walls = manual_walls.duplicate()
+	_snapshot_zones = zones.duplicate()
+	_snapshot_objects = objects.duplicate()
+	_snapshot_mirrored = mirrored_objects.duplicate()
+
+# 恢复到本次编辑开始时的布局
+func restore_snapshot() -> void:
+	placed_floors = _snapshot_floors.duplicate()
+	manual_walls = _snapshot_walls.duplicate()
+	zones = _snapshot_zones.duplicate()
+	objects = _snapshot_objects.duplicate()
+	mirrored_objects = _snapshot_mirrored.duplicate()
+	_rebuild_occupancy()
+	_rebuild_object_links()
+	# 丢弃快照里已经不存在的柜子库存
+	for anchor in storage_inventories.keys():
+		if not objects.has(anchor):
+			storage_inventories.erase(anchor)
+	for anchor in mirrored_objects.keys():
+		if not objects.has(anchor):
+			mirrored_objects.erase(anchor)
+
+# ==================== 存档 ====================
+func save_layout() -> bool:
+	var data := {
+		"floors": [],
+		"walls": [],
+		"zones": [],
+		"objects": [],
+	}
+	for cell in placed_floors.keys():
+		data["floors"].append([cell.x, cell.y, get_floor_style(cell)])
+	for cell in manual_walls.keys():
+		data["walls"].append([cell.x, cell.y, manual_walls[cell]])
+	for cell in zones.keys():
+		data["zones"].append([cell.x, cell.y, zones[cell]])
+	for anchor in objects.keys():
+		data["objects"].append([anchor.x, anchor.y, int(objects[anchor]), 1 if is_object_mirrored(anchor) else 0])
+
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		push_error("InnManager: 无法写入存档 %s" % SAVE_PATH)
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	return true
+
+func load_layout() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("InnManager: 存档格式不正确，已忽略")
+		return false
+
+	placed_floors.clear()
+	manual_walls.clear()
+	zones.clear()
+	objects.clear()
+	mirrored_objects.clear()
+	storage_inventories.clear()
+	occupancy.clear()
+
+	for item in parsed.get("floors", []):
+		if item is Array and item.size() >= 2:
+			# 旧存档没有第 3 个字段，默认按木地板处理
+			var style := int(item[2]) if item.size() >= 3 else FLOOR_STYLE_WOOD
+			placed_floors[Vector2i(int(item[0]), int(item[1]))] = style
+	for item in parsed.get("walls", []):
+		if item is Array and item.size() >= 3:
+			manual_walls[Vector2i(int(item[0]), int(item[1]))] = int(item[2])
+	for item in parsed.get("zones", []):
+		if item is Array and item.size() >= 3:
+			zones[Vector2i(int(item[0]), int(item[1]))] = int(item[2])
+	for item in parsed.get("objects", []):
+		if item is Array and item.size() >= 3:
+			var item_id := int(item[2])
+			if item_id > 0:
+				var anchor := Vector2i(int(item[0]), int(item[1]))
+				objects[anchor] = item_id
+				if item.size() >= 4 and int(item[3]) == 1:
+					mirrored_objects[anchor] = true
+	_rebuild_occupancy()
+	_rebuild_object_links()
+	return true
+
+# 本次运行第一次进入客栈时读取一次存档；之后以内存中的布局为准
+func ensure_loaded() -> void:
+	if _loaded_from_disk:
+		return
+	_loaded_from_disk = true
+	load_layout()
+
+# ==================== 重置 ====================
+func reset_layout() -> void:
+	placed_floors.clear()
+	manual_walls.clear()
+	zones.clear()
+	objects.clear()
+	mirrored_objects.clear()
+	occupancy.clear()
+	storage_inventories.clear()
+	table_chairs.clear()
+	chair_tables.clear()

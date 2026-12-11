@@ -17,7 +17,10 @@ func updateDisplay():
 	itemTexture.visible = true
 	itemTexture.texture = slotData.item.itemTexture
 
-	if slotData.count > 1:
+	if slotData.count > 99:
+		amountLabel.visible = true
+		amountLabel.text = "99+"
+	elif slotData.count > 1:
 		amountLabel.visible = true
 		amountLabel.text = str(slotData.count)
 	else:

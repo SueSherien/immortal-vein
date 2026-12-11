@@ -1,464 +1,403 @@
 [gd_scene format=3 uid="uid://bchjg8aw88i8v"]
 
-[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="1_wxaxt"]
-[ext_resource type="PackedScene" uid="uid://cqcb23bhpay8d" path="res://ui/slots/slot_button.tscn" id="2_f2tgf"]
-[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/icon_item_dish.png" id="2_wxaxt"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="1_theme"]
+[ext_resource type="Script" uid="uid://bnj6w4u4x34kv" path="res://ui/objects/stove_ui.gd" id="2_script"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_ox15n"]
-atlas = ExtResource("2_wxaxt")
-region = Rect2(64, 0, 32, 31)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_f2tgf"]
-atlas = SubResource("AtlasTexture_ox15n")
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_vyr00"]
-atlas = ExtResource("2_wxaxt")
-region = Rect2(4, 12, 16, 16)
-
-[node name="StoveUi" type="Control" unique_id=443128909]
+[node name="StoveUi" type="Control"]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
 
-[node name="IfoPanel" type="PanelContainer" parent="." unique_id=972244028]
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.35)
+
+[node name="IfoPanel" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 111.0
-offset_top = 20.0
-offset_right = 438.0
-offset_bottom = 85.0
-theme = ExtResource("1_wxaxt")
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 440.0
+offset_bottom = 208.0
 theme_type_variation = &"PaperPanel"
 
-[node name="HBoxContainer" type="HBoxContainer" parent="IfoPanel" unique_id=2097007766]
+[node name="Margin" type="MarginContainer" parent="IfoPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="HBox" type="HBoxContainer" parent="IfoPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="IconColumn" type="VBoxContainer" parent="IfoPanel/Margin/HBox"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="IconCenter" type="CenterContainer" parent="IfoPanel/Margin/HBox/IconColumn"]
+custom_minimum_size = Vector2(100, 100)
 layout_mode = 2
 
-[node name="TextureRect" type="TextureRect" parent="IfoPanel/HBoxContainer" unique_id=2093840379]
+[node name="Icon" type="TextureRect" parent="IfoPanel/Margin/HBox/IconColumn/IconCenter"]
+custom_minimum_size = Vector2(96, 96)
 layout_mode = 2
-texture = SubResource("AtlasTexture_f2tgf")
-expand_mode = 2
+texture = null
+expand_mode = 1
+stretch_mode = 3
 
-[node name="VBoxContainer" type="VBoxContainer" parent="IfoPanel/HBoxContainer" unique_id=1376567756]
+[node name="EncyclopediaButton" type="Button" parent="IfoPanel/Margin/HBox/IconColumn"]
 layout_mode = 2
-
-[node name="Label" type="Label" parent="IfoPanel/HBoxContainer/VBoxContainer" unique_id=446473755]
-layout_mode = 2
+theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-text = "名称：新法红烧肉
-属性：
+theme_override_font_sizes/font_size = 13
+text = "百科"
 
+[node name="InfoVBox" type="VBoxContainer" parent="IfoPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
+[node name="TabHBox" type="HBoxContainer" parent="IfoPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
 
+[node name="BasicButton" type="Button" parent="IfoPanel/Margin/HBox/InfoVBox/TabHBox"]
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 13
+text = "基本信息"
 
-"
+[node name="EffectButton" type="Button" parent="IfoPanel/Margin/HBox/InfoVBox/TabHBox"]
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 13
+text = "作用"
 
-[node name="RecipePanel" type="PanelContainer" parent="." unique_id=655220360]
+[node name="InfoScroll" type="ScrollContainer" parent="IfoPanel/Margin/HBox/InfoVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="InfoLabel" type="Label" parent="IfoPanel/Margin/HBox/InfoVBox/InfoScroll"]
+custom_minimum_size = Vector2(292, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_font_sizes/font_size = 12
+text = "名称：新法红烧肉"
+autowrap_mode = 3
+
+[node name="SearchPanel" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 449.0
-offset_top = 61.0
-offset_right = 792.0
-offset_bottom = 199.0
-theme = ExtResource("1_wxaxt")
+offset_left = 448.0
+offset_top = 10.0
+offset_right = 952.0
+offset_bottom = 46.0
 theme_type_variation = &"WoodPanel"
 
-[node name="MarginContainer" type="MarginContainer" parent="RecipePanel" unique_id=495299660]
+[node name="Margin" type="MarginContainer" parent="SearchPanel"]
 layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
 
-[node name="GridContainer" type="GridContainer" parent="RecipePanel/MarginContainer" unique_id=1741376899]
+[node name="HBox" type="HBoxContainer" parent="SearchPanel/Margin"]
 layout_mode = 2
-theme_override_constants/h_separation = 5
-theme_override_constants/v_separation = 5
+theme_override_constants/separation = 4
+
+[node name="SearchEdit" type="LineEdit" parent="SearchPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SearchPanel"
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_font_sizes/font_size = 13
+placeholder_text = "输入菜谱名称检索"
+
+[node name="RecipePanel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 448.0
+offset_top = 50.0
+offset_right = 952.0
+offset_bottom = 202.0
+theme_type_variation = &"WoodPanel"
+
+[node name="Margin" type="MarginContainer" parent="RecipePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="RecipeScroll" type="ScrollContainer" parent="RecipePanel/Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="RecipeGrid" type="GridContainer" parent="RecipePanel/Margin/RecipeScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 columns = 8
 
-[node name="SlotButtonControl" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1564156477 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl2" parent="RecipePanel/MarginContainer/GridContainer" unique_id=485196793 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl3" parent="RecipePanel/MarginContainer/GridContainer" unique_id=751225191 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl4" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1131479562 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="RecipePanel/MarginContainer/GridContainer" unique_id=974816197 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1163340558 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1275207757 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1428794116 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl9" parent="RecipePanel/MarginContainer/GridContainer" unique_id=983767447 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl10" parent="RecipePanel/MarginContainer/GridContainer" unique_id=578611927 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl11" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1976204539 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl12" parent="RecipePanel/MarginContainer/GridContainer" unique_id=2006130268 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl13" parent="RecipePanel/MarginContainer/GridContainer" unique_id=405907219 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl14" parent="RecipePanel/MarginContainer/GridContainer" unique_id=642061728 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl15" parent="RecipePanel/MarginContainer/GridContainer" unique_id=736918427 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl16" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1063440035 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl17" parent="RecipePanel/MarginContainer/GridContainer" unique_id=966981518 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl18" parent="RecipePanel/MarginContainer/GridContainer" unique_id=637771913 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl19" parent="RecipePanel/MarginContainer/GridContainer" unique_id=1377557814 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl20" parent="RecipePanel/MarginContainer/GridContainer" unique_id=418019052 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="InventoryPanel" type="PanelContainer" parent="." unique_id=1948556385]
+[node name="InventoryPanel" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 96.0
-offset_top = 233.0
-offset_right = 439.0
-offset_bottom = 371.0
-theme = ExtResource("1_wxaxt")
+offset_left = 10.0
+offset_top = 212.0
+offset_right = 440.0
+offset_bottom = 418.0
 theme_type_variation = &"WoodPanel"
 
-[node name="MarginContainer" type="MarginContainer" parent="InventoryPanel" unique_id=602497822]
+[node name="Margin" type="MarginContainer" parent="InventoryPanel"]
 layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
 
-[node name="GridContainer" type="GridContainer" parent="InventoryPanel/MarginContainer" unique_id=1224055754]
+[node name="VBox" type="VBoxContainer" parent="InventoryPanel/Margin"]
 layout_mode = 2
-theme_override_constants/h_separation = 5
-theme_override_constants/v_separation = 5
+theme_override_constants/separation = 4
+
+[node name="InvTitle" type="Label" parent="InventoryPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "全部食材"
+
+[node name="InvScroll" type="ScrollContainer" parent="InventoryPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="InvGrid" type="GridContainer" parent="InventoryPanel/Margin/VBox/InvScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 columns = 8
 
-[node name="SlotButtonControl" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=399447600 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl2" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1495177163 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl3" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1027256782 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl4" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1304359213 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=2104476876 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1234550963 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=784740136 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1826971918 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl9" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1975016682 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl10" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=325464061 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl11" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=274331047 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl12" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1126260217 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl13" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=267019703 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl14" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=199157532 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl15" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=2101748417 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl16" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=708256989 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl17" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1931545572 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl18" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1085379083 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl19" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=1407242743 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl20" parent="InventoryPanel/MarginContainer/GridContainer" unique_id=924037863 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="CookPanel" type="PanelContainer" parent="." unique_id=962011052]
+[node name="CookPanel" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 441.0
-offset_top = 235.0
-offset_right = 936.0
-offset_bottom = 411.0
-theme = ExtResource("1_wxaxt")
+offset_left = 448.0
+offset_top = 206.0
+offset_right = 952.0
+offset_bottom = 418.0
 theme_type_variation = &"WoodPanel"
 
-[node name="MarginContainer" type="MarginContainer" parent="CookPanel" unique_id=384938435]
+[node name="Margin" type="MarginContainer" parent="CookPanel"]
 layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CookPanel/MarginContainer" unique_id=950726291]
+[node name="VBox" type="VBoxContainer" parent="CookPanel/Margin"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="HBoxContainer" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=2025847986]
+[node name="RowMain" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
-[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=831568859]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowMain"]
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 20
 text = "主"
 
-[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1120265302 instance=ExtResource("2_f2tgf")]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowMain"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=37454501 instance=ExtResource("2_f2tgf")]
+[node name="RowSide" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
-[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1208690096 instance=ExtResource("2_f2tgf")]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowSide"]
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-
-[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=608632350 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=923709716 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1695989724 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=990533510 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer" unique_id=1185509686 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="HBoxContainer2" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=67882]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=1837849476]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 20
 text = "配"
 
-[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=87685177 instance=ExtResource("2_f2tgf")]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowSide"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=53034073 instance=ExtResource("2_f2tgf")]
+[node name="RowSeasoning" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
-[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=792788374 instance=ExtResource("2_f2tgf")]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowSeasoning"]
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-
-[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=812888945 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=340811863 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=1705284775 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=1999430529 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer2" unique_id=633525276 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="HBoxContainer3" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=2102861883]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=514166660]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 20
 text = "味"
 
-[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=294298979 instance=ExtResource("2_f2tgf")]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowSeasoning"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1729996713 instance=ExtResource("2_f2tgf")]
+[node name="RowMisc" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
-[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=877049111 instance=ExtResource("2_f2tgf")]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowMisc"]
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-
-[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1464463019 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=204940166 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=77362441 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1886528876 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer3" unique_id=1575982252 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="HBoxContainer4" type="HBoxContainer" parent="CookPanel/MarginContainer/VBoxContainer" unique_id=1427664690]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1364818359]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 20
 text = "杂"
 
-[node name="SlotButtonControl" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1770919124 instance=ExtResource("2_f2tgf")]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowMisc"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="SlotButtonControl2" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1742645550 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl3" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=366725355 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl4" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=2060144524 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl5" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=131846481 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl6" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=142742641 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl7" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=524450945 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SlotButtonControl8" parent="CookPanel/MarginContainer/VBoxContainer/HBoxContainer4" unique_id=1955933697 instance=ExtResource("2_f2tgf")]
-layout_mode = 2
-
-[node name="SearchPanel" type="PanelContainer" parent="." unique_id=576150433]
+[node name="BottomBar" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 450.0
-offset_top = 19.0
-offset_right = 788.0
-offset_bottom = 60.0
-theme = ExtResource("1_wxaxt")
+offset_left = 10.0
+offset_top = 424.0
+offset_right = 952.0
+offset_bottom = 532.0
 theme_type_variation = &"WoodPanel"
 
-[node name="HBoxContainer" type="HBoxContainer" parent="SearchPanel" unique_id=1691206679]
+[node name="Margin" type="MarginContainer" parent="BottomBar"]
 layout_mode = 2
-theme_override_constants/separation = 0
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
 
-[node name="LineEdit" type="LineEdit" parent="SearchPanel/HBoxContainer" unique_id=1241241202]
+[node name="HBox" type="HBoxContainer" parent="BottomBar/Margin"]
 layout_mode = 2
-theme_type_variation = &"SearchPanel"
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-text = "请输入检索内容......"
+theme_override_constants/separation = 10
 
-[node name="Button" type="Button" parent="SearchPanel/HBoxContainer" unique_id=737137555]
+[node name="StatusVBox" type="VBoxContainer" parent="BottomBar/Margin/HBox"]
 layout_mode = 2
-theme_type_variation = &"LabelButton"
-icon = SubResource("AtlasTexture_vyr00")
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="Button2" type="Button" parent="SearchPanel/HBoxContainer" unique_id=65195301]
+[node name="CountdownLabel" type="Label" parent="BottomBar/Margin/HBox/StatusVBox"]
 layout_mode = 2
-theme_type_variation = &"LabelButton"
-icon = SubResource("AtlasTexture_vyr00")
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 14
+text = "选择菜谱后点击开始制作"
 
-[node name="Button3" type="Button" parent="SearchPanel/HBoxContainer" unique_id=607004007]
+[node name="MultiplierHBox" type="HBoxContainer" parent="BottomBar/Margin/HBox/StatusVBox"]
 layout_mode = 2
-theme_type_variation = &"LabelButton"
-icon = SubResource("AtlasTexture_vyr00")
+theme_override_constants/separation = 6
 
-[node name="Button4" type="Button" parent="SearchPanel/HBoxContainer" unique_id=788342601]
+[node name="X10" type="Button" parent="BottomBar/Margin/HBox/StatusVBox/MultiplierHBox"]
+custom_minimum_size = Vector2(56, 30)
 layout_mode = 2
-theme_type_variation = &"LabelButton"
-icon = SubResource("AtlasTexture_vyr00")
-
-[node name="MainControl" type="Control" parent="." unique_id=816060811]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
-
-[node name="Button" type="Button" parent="MainControl" unique_id=511250413]
-layout_mode = 0
-offset_left = 811.0
-offset_top = 246.0
-offset_right = 846.0
-offset_bottom = 277.0
-theme = ExtResource("1_wxaxt")
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-text = "x5"
-
-[node name="Button2" type="Button" parent="MainControl" unique_id=1858834281]
-layout_mode = 0
-offset_left = 848.0
-offset_top = 246.0
-offset_right = 884.0
-offset_bottom = 277.0
-theme = ExtResource("1_wxaxt")
-theme_type_variation = &"UsualButton"
-theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 13
 text = "x10"
 
-[node name="Button3" type="Button" parent="MainControl" unique_id=1428155549]
-layout_mode = 0
-offset_left = 811.0
-offset_top = 281.0
-offset_right = 883.0
-offset_bottom = 312.0
-theme = ExtResource("1_wxaxt")
+[node name="X20" type="Button" parent="BottomBar/Margin/HBox/StatusVBox/MultiplierHBox"]
+custom_minimum_size = Vector2(56, 30)
+layout_mode = 2
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 13
+text = "x20"
+
+[node name="StartButton" type="Button" parent="BottomBar/Margin/HBox"]
+custom_minimum_size = Vector2(96, 38)
+layout_mode = 2
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 14
 text = "开始制作"
 
-[node name="Button4" type="Button" parent="MainControl" unique_id=1785737004]
-layout_mode = 0
-offset_left = 891.0
-offset_top = 281.0
-offset_right = 963.0
-offset_bottom = 312.0
-theme = ExtResource("1_wxaxt")
+[node name="SaveButton" type="Button" parent="BottomBar/Margin/HBox"]
+custom_minimum_size = Vector2(96, 38)
+layout_mode = 2
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
-text = "取消制作"
-
-[node name="Button5" type="Button" parent="MainControl" unique_id=242276653]
-layout_mode = 0
-offset_left = 811.0
-offset_top = 316.0
-offset_right = 883.0
-offset_bottom = 347.0
-theme = ExtResource("1_wxaxt")
-theme_type_variation = &"UsualButton"
-theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 14
 text = "保存菜谱"
 
-[node name="Button6" type="Button" parent="MainControl" unique_id=1003638227]
-layout_mode = 0
-offset_left = 811.0
-offset_top = 352.0
-offset_right = 883.0
-offset_bottom = 383.0
-theme = ExtResource("1_wxaxt")
+[node name="ExitButton" type="Button" parent="BottomBar/Margin/HBox"]
+custom_minimum_size = Vector2(96, 38)
+layout_mode = 2
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 14
 text = "退出灶台"
+
+[node name="EncyclopediaPopup" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -230.0
+offset_top = -145.0
+offset_right = 230.0
+offset_bottom = 145.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"PaperPanel"
+
+[node name="Margin" type="MarginContainer" parent="EncyclopediaPopup"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="EncyclopediaPopup/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="EncyclopediaPopup/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_font_sizes/font_size = 18
+text = "百科"
+
+[node name="Scroll" type="ScrollContainer" parent="EncyclopediaPopup/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="ContentLabel" type="Label" parent="EncyclopediaPopup/Margin/VBox/Scroll"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
+theme_override_font_sizes/font_size = 13
+text = "暂无百科资料"
+autowrap_mode = 3
+
+[node name="CloseButton" type="Button" parent="EncyclopediaPopup/Margin/VBox"]
+custom_minimum_size = Vector2(110, 30)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_type_variation = &"UsualButton"
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 13
+text = "关闭"
