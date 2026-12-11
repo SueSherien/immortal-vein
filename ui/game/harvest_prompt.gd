@@ -32,7 +32,7 @@ func _process(_delta):
 	if not referenceLayer or not player or not farmManager:
 		return
 
-	var playerGrid = referenceLayer.local_to_map(referenceLayer.to_local(player.global_position))
+	var playerGrid = FarmManager.world_to_cell(referenceLayer.to_local(player.global_position))
 	var foundPosition = _findMatureCrop(playerGrid)
 
 	if foundPosition != Vector2i(-1, -1):
@@ -40,7 +40,7 @@ func _process(_delta):
 		if not visible:
 			visible = true
 
-		var worldPosition = referenceLayer.to_global(referenceLayer.map_to_local(targetPosition))
+		var worldPosition = FarmManager.vertex_to_global(targetPosition)
 		global_position = worldPosition + Vector2(0, -60)
 
 		if Input.is_action_just_pressed("ui_accept"):
@@ -51,18 +51,19 @@ func _process(_delta):
 		targetPosition = Vector2i(-1, -1)
 
 # ==================== 检测 ====================
-# 使用与种植范围相同的菱形 3×3，取最近的成熟作物
+# 使用与种植范围相同的菱形 3×3 顶点，取距离玩家最近的成熟作物
 func _findMatureCrop(playerGrid: Vector2i) -> Vector2i:
 	var best := Vector2i(-1, -1)
-	var best_distance := 1 << 30
-	var center := InnManager.map_cell_to_diamond(playerGrid)
-	for position in FarmManager.get_planting_cells(playerGrid):
-		if farmManager.isCropMature(position):
-			var delta := InnManager.map_cell_to_diamond(position) - center
-			var distance = absi(delta.x) + absi(delta.y)
-			if distance < best_distance:
-				best_distance = distance
-				best = position
+	var best_distance := INF
+	for vertex in FarmManager.get_planting_vertices(playerGrid):
+		if not farmManager.isCropMature(vertex):
+			continue
+		if not FarmManager.is_vertex_within_planting_range(playerGrid, vertex):
+			continue
+		var distance := FarmManager.vertex_to_global(vertex).distance_squared_to(player.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = vertex
 	return best
 
 # ==================== 收获 ====================
@@ -78,7 +79,7 @@ func _harvestCrop():
 
 	isHarvesting = true
 
-	var drop_position := referenceLayer.to_global(referenceLayer.map_to_local(targetPosition))
+	var drop_position := FarmManager.vertex_to_global(targetPosition)
 	var result = farmManager.harvestCrop(targetPosition)
 
 	if not result.is_empty():

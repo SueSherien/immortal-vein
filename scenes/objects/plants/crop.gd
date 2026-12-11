@@ -7,6 +7,7 @@ var tile_height: float = 16.0
 
 @onready var sprite: Sprite2D = $Sprite
 
+# 顶点坐标（四格共享的角点），不是格子坐标
 var gridPosition: Vector2i
 
 func setTileHeight(height: float) -> void:
@@ -22,3 +23,9 @@ func setStageTexture(texture: Texture2D, extraYOffset: float = 0.0):
 
 func setGridPosition(position: Vector2i):
 	gridPosition = position
+
+# 工具点击判定：用于铁铲等需要点中作物贴图的操作
+func contains_world_point(point: Vector2) -> bool:
+	if sprite == null or sprite.texture == null or not sprite.visible:
+		return false
+	return sprite.get_rect().has_point(sprite.to_local(point))

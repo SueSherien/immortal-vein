@@ -19,12 +19,13 @@ signal cropWithered(position: Vector2i)
 signal configured
 
 const SAVE_PATH: String = "user://farm_save.json"
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 3
+const INVALID_VERTEX: Vector2i = Vector2i(99999, 99999)
 
 var cropMap: Dictionary = {}
-# layer_name -> vertex_key -> { "masks": { Vector2i: Array[int] } }
-# 记录被工具挖开、可再恢复的角点，以及挖开前 4 个格子的原始掩码
-var _dug_vertices: Dictionary = {}
+# 旧版存档中的作物，等 configure() 有 referenceLayer 后再迁移到统一的上角顶点
+var _pending_legacy_crops: Array = []   # v1：格子坐标
+var _pending_vertex_crops: Array = []   # v2：任意顶点坐标，需要规范化为上角
 
 var plantableLayers: Array[War3TileMapLayer] = []
 var referenceLayer: TileMapLayer = null
@@ -42,6 +43,7 @@ const CROP_SCENE = "res://scenes/objects/plants/crop.tscn"
 const PLANTING_RADIUS: int = 1
 
 # 主地图地形层使用的 terrain 编号（custom_tilesets.tres）
+const WORLD_TERRAIN_FIELD: int = 0
 const WORLD_TERRAIN_DIRT: int = 1
 const WORLD_TERRAIN_GRASS: int = 2
 
@@ -84,7 +86,6 @@ func _ready():
 # 注意：configure() 不会清空 cropMap，作物数据会跨场景保留；
 # 旧场景里的作物节点已经随场景释放，这里会把它们重新挂到新的容器上。
 func configure(plantable_layers: Array[War3TileMapLayer], crops_container: Node2D) -> bool:
-	_dug_vertices.clear()
 	plantableLayers.clear()
 	for layer in plantable_layers:
 		if is_instance_valid(layer):
@@ -114,9 +115,52 @@ func configure(plantable_layers: Array[War3TileMapLayer], crops_container: Node2
 
 	is_configured = referenceLayer != null
 	if is_configured:
+		_migrate_pending_crops()
 		_restore_crop_nodes()
 		configured.emit()
 	return is_configured
+
+func _create_crop_from_entry(entry: Dictionary, vertex: Vector2i, plant: PlantData) -> void:
+	var crop := CropData.new()
+	crop.position = vertex
+	crop.plantData = plant
+	crop.currentStage = clampi(int(entry.get("stage", 0)), 0, 3)
+	crop.growthProgress = maxi(0, int(entry.get("progress", 0)))
+	crop.isMature = bool(entry.get("mature", false))
+	crop.isWithered = bool(entry.get("withered", false))
+	crop.matureDays = maxi(0, int(entry.get("mature_days", 0)))
+	crop.harvestCount = maxi(0, int(entry.get("harvests", 0)))
+	cropMap[vertex] = crop
+
+func _migrate_pending_crops() -> void:
+	if referenceLayer == null:
+		return
+	if _pending_legacy_crops.is_empty() and _pending_vertex_crops.is_empty():
+		return
+	for entry in _pending_legacy_crops:
+		if not (entry is Dictionary):
+			continue
+		var plant := load(String(entry.get("plant", ""))) as PlantData
+		if plant == null:
+			continue
+		var cell := Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
+		_create_crop_from_entry(entry, cell_to_vertex(cell), plant)
+
+	for entry in _pending_vertex_crops:
+		if not (entry is Dictionary):
+			continue
+		var plant := load(String(entry.get("plant", ""))) as PlantData
+		if plant == null:
+			continue
+		var raw := Vector2i(
+			int(entry.get("vertex_x", entry.get("x", 0))),
+			int(entry.get("vertex_y", entry.get("y", 0)))
+		)
+		_create_crop_from_entry(entry, canonicalize_vertex(raw), plant)
+
+	_pending_legacy_crops.clear()
+	_pending_vertex_crops.clear()
+	save_crops()
 
 # 只清理引用，保留 cropMap。离开种田场景（例如进入客栈）时调用。
 func detach() -> void:
@@ -131,7 +175,6 @@ func detach() -> void:
 	referenceLayer = null
 	tilemapLayer = null
 	cropsContainer = null
-	_dug_vertices.clear()
 	is_configured = false
 
 # 场景切换后把已有作物重新实例化到新的 Crops 容器
@@ -150,46 +193,141 @@ func _restore_crop_nodes() -> void:
 func reset():
 	detach()
 	cropMap.clear()
-	_dug_vertices.clear()
+	_pending_legacy_crops.clear()
+	_pending_vertex_crops.clear()
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
-# ==================== 地形检测 ====================
-func isPlantable(gridPosition: Vector2i) -> bool:
-	if not is_configured or plantableLayers.is_empty():
-		return false
-
-	var foundPlantable := false
-
-	for war3Layer in plantableLayers:
-		if not is_instance_valid(war3Layer):
-			continue
-		var subLayers = war3Layer.get_corner_layers()
-		for sub in subLayers:
-			if not is_instance_valid(sub):
-				continue
-			var tileData = sub.get_cell_tile_data(gridPosition)
-			if not tileData:
-				continue
-			var groundType = tileData.get_custom_data("ground_type")
-			if groundType == "dry_field" or groundType == "wet_field":
-				foundPlantable = true
-			else:
-				return false
-
-	return foundPlantable
-
-# ==================== 距离检测 ====================
-# 判定目标格是否在玩家可种植的菱形 3×3 范围内（含脚下一格）
-func isWithinRange(playerGrid: Vector2i, targetGrid: Vector2i) -> bool:
-	var delta := InnManager.map_cell_to_diamond(targetGrid) - InnManager.map_cell_to_diamond(playerGrid)
-	return absi(delta.x) <= PLANTING_RADIUS and absi(delta.y) <= PLANTING_RADIUS
-
+# ==================== 范围检测 ====================
 # 工具使用的 3×3 范围：不包含玩家脚下所在格
 func get_tool_cells(player_grid: Vector2i) -> Array[Vector2i]:
 	var cells := get_planting_cells(player_grid)
 	cells.erase(player_grid)
 	return cells
+
+# ==================== 顶点坐标 ====================
+func _tile_half() -> Vector2:
+	if referenceLayer == null or referenceLayer.tile_set == null:
+		return Vector2(16, 8)
+	var size := referenceLayer.tile_set.tile_size
+	return Vector2(float(size.x) * 0.5, float(size.y) * 0.5)
+
+func _local_to_vertex(local_position: Vector2) -> Vector2i:
+	var half := _tile_half()
+	return Vector2i(
+		roundi(local_position.x / half.x),
+		roundi(local_position.y / half.y)
+	)
+
+func vertex_to_local(vertex: Vector2i) -> Vector2:
+	var half := _tile_half()
+	return Vector2(float(vertex.x) * half.x, float(vertex.y) * half.y)
+
+func vertex_to_global(vertex: Vector2i) -> Vector2:
+	if referenceLayer == null:
+		return vertex_to_local(vertex)
+	return referenceLayer.to_global(vertex_to_local(vertex))
+
+# 逻辑格整体相对原版 TileMap 格中心的偏移：每格上角
+func grid_offset() -> Vector2:
+	return Vector2(0, -_tile_half().y)
+
+# 逻辑格中心（同时也是 War3 角点）的局部坐标
+func logical_cell_to_local(cell: Vector2i) -> Vector2:
+	if referenceLayer == null:
+		return Vector2.ZERO
+	return referenceLayer.map_to_local(cell) + grid_offset()
+
+# 世界局部坐标 -> 最近的逻辑格（按最近的合法角点判定）
+func world_to_cell(local_position: Vector2) -> Vector2i:
+	if referenceLayer == null:
+		return Vector2i.ZERO
+	# 点一定在某个视觉格内，最近的角点就是该格四角之一
+	var visual_cell := referenceLayer.local_to_map(local_position)
+	var center := referenceLayer.map_to_local(visual_cell)
+	var half := _tile_half()
+	var corners: Array[Vector2] = [
+		center + Vector2(0, -half.y),
+		center + Vector2(half.x, 0),
+		center + Vector2(0, half.y),
+		center + Vector2(-half.x, 0),
+	]
+	var nearest := corners[0]
+	var best := local_position.distance_squared_to(nearest)
+	for i in range(1, corners.size()):
+		var distance := local_position.distance_squared_to(corners[i])
+		if distance < best:
+			best = distance
+			nearest = corners[i]
+	return vertex_to_cell(_local_to_vertex(nearest))
+
+# 逻辑格 -> 对应 War3 角点
+func cell_to_vertex(cell: Vector2i) -> Vector2i:
+	if referenceLayer == null:
+		return cell
+	return _local_to_vertex(logical_cell_to_local(cell))
+
+# 合法角点 -> 它作为“上角点”所属的逻辑格
+func vertex_to_cell(vertex: Vector2i) -> Vector2i:
+	if referenceLayer == null:
+		return vertex
+	var half := _tile_half()
+	return referenceLayer.local_to_map(vertex_to_local(vertex) + Vector2(0, half.y))
+
+# 鼠标位置 -> 鼠标最近的逻辑格的上角点
+func world_to_vertex(local_position: Vector2) -> Vector2i:
+	if referenceLayer == null:
+		return Vector2i.ZERO
+	return cell_to_vertex(world_to_cell(local_position))
+
+# 兼容旧版顶点坐标：格中心顶点映射到该格上角；已经是角点的保持原角点
+func canonicalize_vertex(vertex: Vector2i) -> Vector2i:
+	if referenceLayer == null:
+		return vertex
+	var local := vertex_to_local(vertex)
+	var cell := referenceLayer.local_to_map(local)
+	var center := referenceLayer.map_to_local(cell)
+	if local.distance_squared_to(center) < 0.01:
+		return cell_to_vertex(cell)
+	if _vertex_is_top_corner(vertex):
+		return vertex
+	return cell_to_vertex(cell)
+
+func _vertex_is_top_corner(vertex: Vector2i) -> bool:
+	for pair in get_vertex_cells(vertex):
+		if int(pair[1]) == 1: # ISO_CORNER_BITS[1] = TOP
+			return true
+	return false
+
+# 一个顶点被哪 4 个格子共享，以及每个格子对应的角下标
+func get_vertex_cells(vertex: Vector2i) -> Array:
+	if referenceLayer == null or referenceLayer.tile_set == null:
+		return []
+	return _get_iso_vertex_cells(referenceLayer, vertex_to_local(vertex), referenceLayer.tile_set)
+
+func _collect_cell_vertices(cells: Array[Vector2i]) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if referenceLayer == null:
+		return result
+	for cell in cells:
+		var vertex := cell_to_vertex(cell)
+		if not result.has(vertex):
+			result.append(vertex)
+	return result
+
+# 3×3 格对应的 3×3 个操作角点（含玩家脚下格）
+func get_planting_vertices(player_grid: Vector2i) -> Array[Vector2i]:
+	return _collect_cell_vertices(get_planting_cells(player_grid))
+
+func is_cell_within_planting_range(player_grid: Vector2i, target_cell: Vector2i) -> bool:
+	var delta := InnManager.map_cell_to_diamond(target_cell) - InnManager.map_cell_to_diamond(player_grid)
+	return absi(delta.x) <= PLANTING_RADIUS and absi(delta.y) <= PLANTING_RADIUS
+
+func is_cell_within_tool_range(player_grid: Vector2i, target_cell: Vector2i) -> bool:
+	return get_tool_cells(player_grid).has(target_cell)
+
+func is_vertex_within_planting_range(player_grid: Vector2i, vertex: Vector2i) -> bool:
+	return is_cell_within_planting_range(player_grid, vertex_to_cell(vertex))
 
 # ==================== 地形层工具 ====================
 func get_terrain_layer(layer_name: String) -> War3TileMapLayer:
@@ -208,23 +346,6 @@ func get_terrain_base(layer_name: String) -> TileMapLayer:
 			return sub
 	return null
 
-func get_layer_terrain_id(layer_name: String) -> int:
-	match layer_name:
-		"Dirt":
-			return WORLD_TERRAIN_DIRT
-		"Grass":
-			return WORLD_TERRAIN_GRASS
-	return -1
-
-func _layer_has_any_tile(layer_name: String, grid_position: Vector2i) -> bool:
-	var layer := get_terrain_layer(layer_name)
-	if layer == null:
-		return false
-	for sub in layer.get_corner_layers():
-		if sub is TileMapLayer and sub.get_cell_source_id(grid_position) != -1:
-			return true
-	return false
-
 func _get_layer_arrays(layer_name: String) -> Array:
 	var layer := get_terrain_layer(layer_name)
 	var result: Array = []
@@ -235,115 +356,111 @@ func _get_layer_arrays(layer_name: String) -> Array:
 			result.append(sub)
 	return result
 
-func _cell_has_terrain(layers: Array, cell: Vector2i, terrain_id: int) -> bool:
-	var mask := _get_cell_mask(layers, cell)
-	return mask.has(terrain_id)
-
-# 目标层是否被更上层的同类地形覆盖（目前只处理 Dirt 被 Grass 覆盖）
-func _is_layer_visible(layer_name: String, grid_position: Vector2i) -> bool:
-	if layer_name == "Dirt":
-		return not _layer_has_any_tile("Grass", grid_position)
-	return true
-
-func _cell_has_dug_vertex(layer_name: String, grid_position: Vector2i) -> bool:
-	var dug: Dictionary = _dug_vertices.get(layer_name, {})
-	for key in dug.keys():
-		var data: Dictionary = dug[key]
-		var masks: Dictionary = data.get("masks", {})
-		if masks.has(grid_position):
+func _vertex_has_terrain(layer_name: String, vertex: Vector2i, terrain_id: int) -> bool:
+	var layers := _get_layer_arrays(layer_name)
+	if layers.is_empty():
+		return false
+	for pair in get_vertex_cells(vertex):
+		var cell: Vector2i = pair[0]
+		var corner: int = pair[1]
+		var mask := _get_cell_mask(layers, cell)
+		if mask[corner] == terrain_id:
 			return true
 	return false
 
-# 工具是否可以作用在该格：当前格包含该地形，或该格有被本工具挖开的角
-func can_use_tool_at(layer_name: String, grid_position: Vector2i) -> bool:
-	if not is_configured or hasCrop(grid_position):
-		return false
-	var terrain_id := get_layer_terrain_id(layer_name)
-	if terrain_id < 0 or not _is_layer_visible(layer_name, grid_position):
-		return false
+# 把一个顶点在指定地形层上的角改为 terrain_id；-1 表示清除该角
+func _set_vertex_terrain(layer_name: String, vertex: Vector2i, terrain_id: int) -> bool:
 	var layers := _get_layer_arrays(layer_name)
 	if layers.is_empty():
 		return false
-	if _cell_has_terrain(layers, grid_position, terrain_id):
-		return true
-	return _cell_has_dug_vertex(layer_name, grid_position)
-
-# 挖开 / 恢复鼠标附近的一个角点（war3 角点笔刷行为）。
-# 只影响共享该顶点的 4 个格子，并记录这 4 格挖开前的掩码用于精确恢复。
-func toggle_terrain_vertex(layer_name: String, grid_position: Vector2i, world_position: Vector2, terrain_id: int) -> bool:
-	if not is_configured or not can_use_tool_at(layer_name, grid_position):
-		return false
-	var layers := _get_layer_arrays(layer_name)
-	if layers.is_empty():
-		return false
-	var first_layer: TileMapLayer = layers[0]
-	var tile_set := first_layer.tile_set
+	var tile_set: TileSet = (layers[0] as TileMapLayer).tile_set
 	if tile_set == null:
 		return false
-
-	# 选择离鼠标最近的角点
-	var local_pos := first_layer.to_local(world_position)
-	var center := first_layer.map_to_local(grid_position)
-	var half_x := float(tile_set.tile_size.x) * 0.5
-	var half_y := float(tile_set.tile_size.y) * 0.5
-	var corners: Array[Vector2] = [
-		center + Vector2(-half_x, 0),
-		center + Vector2(0, -half_y),
-		center + Vector2(half_x, 0),
-		center + Vector2(0, half_y),
-	]
-	var nearest := 0
-	var min_distance := INF
-	for i in range(4):
-		var distance := local_pos.distance_squared_to(corners[i])
-		if distance < min_distance:
-			min_distance = distance
-			nearest = i
-	var vertex_local := corners[nearest]
-	var vertex_grid := Vector2i(
-		roundi(vertex_local.x / half_x),
-		roundi(vertex_local.y / half_y)
-	)
-	var vertex_key := "%d,%d" % [vertex_grid.x, vertex_grid.y]
-	var pairs := _get_iso_vertex_cells(first_layer, vertex_local, tile_set)
-
-	var target_corner := -1
-	for pair in pairs:
-		if pair[0] == grid_position:
-			target_corner = pair[1]
-			break
-	if target_corner < 0:
+	var pairs := get_vertex_cells(vertex)
+	if pairs.is_empty():
 		return false
+	for pair in pairs:
+		var cell: Vector2i = pair[0]
+		var corner: int = pair[1]
+		var mask := _get_cell_mask(layers, cell)
+		mask[corner] = terrain_id
+		_apply_cell_mask(layers, cell, mask, tile_set)
+	return true
 
-	var target_mask: Array = _get_cell_mask(layers, grid_position)
-	var has_terrain: bool = target_mask[target_corner] == terrain_id
-	var dug: Dictionary = _dug_vertices.get(layer_name, {})
+func is_plantable_vertex(vertex: Vector2i) -> bool:
+	if not is_configured or hasCrop(vertex):
+		return false
+	if not _vertex_has_terrain("FieldDry", vertex, WORLD_TERRAIN_FIELD):
+		return false
+	if _vertex_has_terrain("Dirt", vertex, WORLD_TERRAIN_DIRT):
+		return false
+	if _vertex_has_terrain("Grass", vertex, WORLD_TERRAIN_GRASS):
+		return false
+	return true
 
-	if has_terrain:
-		# 记录 4 个格子的原始掩码
-		var masks: Dictionary = {}
-		for pair in pairs:
-			var cell: Vector2i = pair[0]
-			masks[cell] = _get_cell_mask(layers, cell)
-		if not _dug_vertices.has(layer_name):
-			_dug_vertices[layer_name] = {}
-		_dug_vertices[layer_name][vertex_key] = {"masks": masks}
-		for pair in pairs:
-			var cell: Vector2i = pair[0]
-			var corner: int = pair[1]
-			var mask: Array = masks[cell].duplicate()
-			mask[corner] = -1
-			_apply_cell_mask(layers, cell, mask, tile_set)
+# ==================== 铁铲：植物 / Grass <-> Dirt ====================
+func can_use_shovel_vertex(vertex: Vector2i) -> bool:
+	if not is_configured:
+		return false
+	if hasCrop(vertex):
 		return true
-
-	if dug.has(vertex_key):
-		var entry: Dictionary = dug[vertex_key]
-		var stored: Dictionary = entry["masks"]
-		for cell in stored.keys():
-			_apply_cell_mask(layers, cell, stored[cell], tile_set)
-		_dug_vertices[layer_name].erase(vertex_key)
+	if _vertex_has_terrain("Grass", vertex, WORLD_TERRAIN_GRASS):
 		return true
+	return _vertex_has_terrain("Dirt", vertex, WORLD_TERRAIN_DIRT)
+
+func use_shovel_vertex(vertex: Vector2i) -> bool:
+	if not is_configured:
+		return false
+	# 铁铲优先铲除已经种下的作物
+	if hasCrop(vertex):
+		_removeCrop(vertex)
+		save_crops()
+		return true
+	if _vertex_has_terrain("Grass", vertex, WORLD_TERRAIN_GRASS):
+		return _set_vertex_terrain("Grass", vertex, -1)
+	if _vertex_has_terrain("Dirt", vertex, WORLD_TERRAIN_DIRT):
+		return _set_vertex_terrain("Grass", vertex, WORLD_TERRAIN_GRASS)
 	return false
+
+# ==================== 锄头：Dirt <-> Field ====================
+func can_use_hoe_vertex(vertex: Vector2i) -> bool:
+	if not is_configured or hasCrop(vertex):
+		return false
+	if _vertex_has_terrain("Grass", vertex, WORLD_TERRAIN_GRASS):
+		return false
+	if _vertex_has_terrain("Dirt", vertex, WORLD_TERRAIN_DIRT):
+		return true
+	return _vertex_has_terrain("FieldDry", vertex, WORLD_TERRAIN_FIELD)
+
+func use_hoe_vertex(vertex: Vector2i) -> bool:
+	if not is_configured or hasCrop(vertex):
+		return false
+	if _vertex_has_terrain("Grass", vertex, WORLD_TERRAIN_GRASS):
+		return false
+	if _vertex_has_terrain("Dirt", vertex, WORLD_TERRAIN_DIRT):
+		return _set_vertex_terrain("Dirt", vertex, -1)
+	if _vertex_has_terrain("FieldDry", vertex, WORLD_TERRAIN_FIELD):
+		return _set_vertex_terrain("Dirt", vertex, WORLD_TERRAIN_DIRT)
+	return false
+
+func removeCropAt(vertex: Vector2i) -> bool:
+	var crop = cropMap.get(vertex)
+	if crop == null:
+		return false
+	_removeCrop(vertex)
+	save_crops()
+	return true
+
+# 返回鼠标世界坐标命中的作物顶点；没有命中时返回 INVALID_VERTEX
+func get_crop_vertex_at_world(world_position: Vector2) -> Vector2i:
+	for vertex in cropMap.keys():
+		var crop = cropMap[vertex]
+		if crop == null or crop.cropNode == null or not is_instance_valid(crop.cropNode):
+			continue
+		if crop.cropNode.has_method("contains_world_point") \
+				and crop.cropNode.contains_world_point(world_position):
+			return vertex
+	return INVALID_VERTEX
 
 # 求某个顶点被哪 4 个格子共享，以及每个格子对应的角下标（与 war3 插件一致）
 func _get_iso_vertex_cells(layer: TileMapLayer, vertex_local: Vector2, tile_set: TileSet) -> Array:
@@ -462,28 +579,29 @@ func _find_terrain_source(tile_set: TileSet, terrain_id: int) -> int:
 	return -1
 
 # ==================== 种植 ====================
-func plantCrop(gridPosition: Vector2i, plantData: PlantData) -> bool:
+# position 是顶点坐标（不是格子坐标）；作物种在四格共享的角点上
+func plantCrop(vertex: Vector2i, plantData: PlantData) -> bool:
 	if not is_configured or not referenceLayer:
 		return false
-	if cropMap.has(gridPosition):
+	if cropMap.has(vertex):
 		return false
 	if not plantData or not plantData.isValid():
 		return false
 
 	var crop = CropData.new()
-	crop.position = gridPosition
+	crop.position = vertex
 	crop.plantData = plantData
 
-	crop.cropNode = _createCropNode(gridPosition, plantData, 0)
+	crop.cropNode = _createCropNode(vertex, plantData, 0)
 	if not crop.cropNode:
 		return false
 
-	cropMap[gridPosition] = crop
-	cropPlanted.emit(gridPosition)
+	cropMap[vertex] = crop
+	cropPlanted.emit(vertex)
 	save_crops()
 	return true
 
-func _createCropNode(gridPosition: Vector2i, plantData: PlantData, stage: int) -> Node2D:
+func _createCropNode(vertex: Vector2i, plantData: PlantData, stage: int) -> Node2D:
 	var scene = load(CROP_SCENE)
 	if not scene:
 		return null
@@ -497,7 +615,7 @@ func _createCropNode(gridPosition: Vector2i, plantData: PlantData, stage: int) -
 		parent = get_tree().root
 	parent.add_child(instance)
 
-	instance.global_position = referenceLayer.to_global(referenceLayer.map_to_local(gridPosition))
+	instance.global_position = vertex_to_global(vertex)
 
 	# 交给 crop.gd 负责贴图与底部对齐
 	if instance.has_method("setTileHeight") and referenceLayer.tile_set:
@@ -506,7 +624,7 @@ func _createCropNode(gridPosition: Vector2i, plantData: PlantData, stage: int) -
 		var texture = plantData.getStageTexture(stage)
 		instance.setStageTexture(texture, plantData.yOffset)
 	if instance.has_method("setGridPosition"):
-		instance.setGridPosition(gridPosition)
+		instance.setGridPosition(vertex)
 
 	return instance
 
@@ -641,8 +759,8 @@ func save_crops() -> bool:
 			push_warning("FarmManager.save_crops: PlantData 没有 resource_path，跳过 %s" % position)
 			continue
 		data["crops"].append({
-			"x": position.x,
-			"y": position.y,
+			"vertex_x": position.x,
+			"vertex_y": position.y,
 			"plant": path,
 			"stage": crop.currentStage,
 			"progress": crop.growthProgress,
@@ -662,6 +780,8 @@ func save_crops() -> bool:
 
 func load_crops() -> void:
 	cropMap.clear()
+	_pending_legacy_crops.clear()
+	_pending_vertex_crops.clear()
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
@@ -674,6 +794,7 @@ func load_crops() -> void:
 		push_warning("FarmManager: 作物存档格式不正确，已忽略")
 		return
 
+	var save_version := int(parsed.get("version", 1))
 	for entry in parsed.get("crops", []):
 		if not (entry is Dictionary):
 			continue
@@ -685,8 +806,20 @@ func load_crops() -> void:
 			push_warning("FarmManager: 找不到作物资源 %s，已跳过" % path)
 			continue
 
+		# v1 使用格子坐标，v2 使用任意顶点坐标；都等 configure() 注入地形层后
+		# 再统一规范化成“每格一个上角点”。
+		if save_version < 2:
+			_pending_legacy_crops.append(entry)
+			continue
+		if save_version < 3:
+			_pending_vertex_crops.append(entry)
+			continue
+
 		var crop := CropData.new()
-		crop.position = Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
+		crop.position = Vector2i(
+			int(entry.get("vertex_x", entry.get("x", 0))),
+			int(entry.get("vertex_y", entry.get("y", 0)))
+		)
 		crop.plantData = plant
 		crop.currentStage = clampi(int(entry.get("stage", 0)), 0, 3)
 		crop.growthProgress = maxi(0, int(entry.get("progress", 0)))

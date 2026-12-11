@@ -27,6 +27,9 @@ func _ready() -> void:
 	if plantable_layers.is_empty():
 		push_warning("TestWorld: 未在 $Tilemap 下找到可种植地形层")
 
+	# 地形作为背景；高亮层与角色/作物按 y-sort 绘制在地形之上。
+	# 这样原版 TileMapLayer 高亮瓦片可以继续复用，不需要额外 z_index。
+	_tilemap.z_index = -1
 	FarmManager.configure(plantable_layers, _crops_container)
 
 	# 世界侧的高亮图层由场景协调器交给玩家，玩家不再按节点名查找
