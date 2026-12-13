@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bcga5q86jitjr"]
 
 [ext_resource type="Script" uid="uid://delmefsj8xlgs" path="res://ui/objects/build_ui.gd" id="1_build"]
-[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="2_theme"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="2_theme"]
 [ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="3_font"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_category"]

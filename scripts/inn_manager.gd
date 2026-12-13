@@ -21,6 +21,7 @@ extends Node
 
 # 玩家最多可以额外放置的地板数量（不含默认地板）
 const MAX_PLACED_FLOORS: int = 500
+const MAX_TABLES: int = 10
 
 # 四个菱形方向（按上、下、左、右的网格含义命名）
 const DIR_X_POS: Vector2i = Vector2i(1, 0)   # 屏幕右下
@@ -85,6 +86,8 @@ var storage_inventories: Dictionary = {}
 # 桌子组合：桌子锚点 -> [椅子锚点]；椅子锚点 -> 桌子锚点
 var table_chairs: Dictionary = {}
 var chair_tables: Dictionary = {}
+# 柜台组合：前体/后柜互相映射（两个 4×1 实体，中间 4×2 过道）
+var counter_links: Dictionary = {}
 
 # 本次编辑开始时的布局快照
 var _snapshot_floors: Dictionary = {}
@@ -153,7 +156,7 @@ func get_placeable_list(category: int) -> Array[PlaceableData]:
 	_ensure_placeables_loaded()
 	var result: Array[PlaceableData] = []
 	for data in _placeables:
-		if data.category == category:
+		if data.category == category and data.buildable:
 			result.append(data)
 	return result
 
@@ -304,6 +307,9 @@ func place_wall(cell: Vector2i, variant: int) -> bool:
 	if not can_place_wall(cell):
 		return false
 	manual_walls[cell] = variant
+	# 墙体占据该格后，地板 tilemap 不再绘制该格，避免墙直接叠在地板上。
+	placed_floors.erase(cell)
+	zones.erase(cell)
 	return true
 
 func remove_wall(cell: Vector2i) -> bool:
@@ -380,6 +386,86 @@ func is_table(data: PlaceableData) -> bool:
 func is_chair(data: PlaceableData) -> bool:
 	return data != null and data.role == PlaceableData.Role.CHAIR
 
+func is_counter(data: PlaceableData) -> bool:
+	return is_counter_body(data) or is_counter_cabinet(data)
+
+func is_counter_body(data: PlaceableData) -> bool:
+	return data != null and data.role == PlaceableData.Role.COUNTER
+
+func is_counter_cabinet(data: PlaceableData) -> bool:
+	return data != null and data.role == PlaceableData.Role.COUNTER_CABINET
+
+# 前体在 +y（屏幕前侧），后柜在 -y（屏幕后侧），中间 y 两行留作过道。
+const COUNTER_PART_OFFSET: Vector2i = Vector2i(0, 3)
+
+func counter_part_offset(mirrored: bool) -> Vector2i:
+	if mirrored:
+		return Vector2i(COUNTER_PART_OFFSET.y, COUNTER_PART_OFFSET.x)
+	return COUNTER_PART_OFFSET
+
+func counter_partner(anchor: Vector2i) -> Vector2i:
+	return counter_links.get(anchor, Vector2i(-1, -1))
+
+func counter_front_anchor(anchor: Vector2i) -> Vector2i:
+	var data := get_placeable(int(objects.get(anchor, 0)))
+	if is_counter_body(data):
+		return anchor
+	if is_counter_cabinet(data):
+		return counter_partner(anchor)
+	return Vector2i(-1, -1)
+
+func counter_cabinet_anchor(anchor: Vector2i) -> Vector2i:
+	var data := get_placeable(int(objects.get(anchor, 0)))
+	if is_counter_cabinet(data):
+		return anchor
+	if is_counter_body(data):
+		return counter_partner(anchor)
+	return Vector2i(-1, -1)
+
+func counter_corridor_cells(front_anchor: Vector2i, cabinet_anchor: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if front_anchor.x < 0 or cabinet_anchor.x < 0:
+		return cells
+	var delta := cabinet_anchor - front_anchor
+	if absi(delta.x) > absi(delta.y):
+		# 镜像组合：前后实体是 1×4，过道为 2 列 × 4 行
+		var min_x := mini(front_anchor.x, cabinet_anchor.x) + 1
+		var max_x := maxi(front_anchor.x, cabinet_anchor.x) - 1
+		for x in range(min_x, max_x + 1):
+			for dy in range(4):
+				cells.append(Vector2i(x, front_anchor.y + dy))
+	else:
+		# 正常组合：前后实体是 4×1，过道为 4 列 × 2 行
+		var min_y := mini(front_anchor.y, cabinet_anchor.y) + 1
+		var max_y := maxi(front_anchor.y, cabinet_anchor.y) - 1
+		for y in range(min_y, max_y + 1):
+			for dx in range(4):
+				cells.append(Vector2i(front_anchor.x + dx, y))
+	return cells
+
+# 返回位于某组柜台过道里的柜台前体锚点；不在过道里返回 (-1,-1)
+func counter_corridor_at_cell(cell: Vector2i) -> Vector2i:
+	for front_anchor in counter_links.keys():
+		var front_data := get_placeable(int(objects.get(front_anchor, 0)))
+		if not is_counter_body(front_data):
+			continue
+		var cabinet_anchor: Vector2i = counter_links[front_anchor]
+		if counter_corridor_cells(front_anchor, cabinet_anchor).has(cell):
+			return front_anchor
+	return Vector2i(-1, -1)
+
+func _existing_counter_front_anchor() -> Vector2i:
+	for anchor in objects.keys():
+		if is_counter_body(get_placeable(int(objects[anchor]))):
+			return anchor
+	return Vector2i(-1, -1)
+
+func _existing_counter_cabinet_anchor() -> Vector2i:
+	for anchor in objects.keys():
+		if is_counter_cabinet(get_placeable(int(objects[anchor]))):
+			return anchor
+	return Vector2i(-1, -1)
+
 # 桌子独占 ZOC：桌子 footprint 向四周各扩 1 格（2×2 桌子 → 4×4 ZOC）
 func table_zoc_rect(anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> Rect2i:
 	return Rect2i(anchor - Vector2i.ONE, data.get_footprint_mirrored(mirrored) + Vector2i(2, 2))
@@ -444,6 +530,16 @@ func mirror_group_rel(rel: Vector2i, table_footprint: Vector2i) -> Vector2i:
 func can_place_object(anchor: Vector2i, data: PlaceableData, ignore_cells: Array[Vector2i] = [], mirrored: bool = false) -> bool:
 	if data == null or data.scene == null:
 		return false
+	if data.maxPlacements > 0:
+		var existing := 0
+		for other_anchor in objects.keys():
+			if other_anchor == anchor or ignore_cells.has(other_anchor):
+				continue
+			var other_data := get_placeable(int(objects[other_anchor]))
+			if other_data != null and other_data.itemId == data.itemId:
+				existing += 1
+		if existing >= data.maxPlacements:
+			return false
 	if occupancy.has(anchor) and not ignore_cells.has(anchor):
 		return false
 	for cell in data.footprint_cells_mirrored(anchor, mirrored):
@@ -457,7 +553,42 @@ func can_place_object(anchor: Vector2i, data: PlaceableData, ignore_cells: Array
 			if zone_at(cell) != int(data.requiredZone):
 				return false
 
+	# 完整柜台组合的 4×2 过道不能被其它家具占用
+	if not is_counter(data):
+		for cell in data.footprint_cells_mirrored(anchor, mirrored):
+			if counter_corridor_at_cell(cell).x >= 0:
+				return false
+
+	# 柜台前体 / 后柜：允许先放其中一个，放第二个时自动要求 3 格对齐
+	if is_counter_body(data):
+		var cabinet_anchor := _existing_counter_cabinet_anchor()
+		if cabinet_anchor.x >= 0:
+			var offset := counter_part_offset(mirrored)
+			if anchor != cabinet_anchor + offset or is_object_mirrored(cabinet_anchor) != mirrored:
+				return false
+			for cell in counter_corridor_cells(anchor, cabinet_anchor):
+				if not has_floor(cell) or occupancy.has(cell):
+					return false
+	elif is_counter_cabinet(data):
+		var front_anchor := _existing_counter_front_anchor()
+		if front_anchor.x >= 0:
+			var offset := counter_part_offset(mirrored)
+			if anchor != front_anchor - offset or is_object_mirrored(front_anchor) != mirrored:
+				return false
+			for cell in counter_corridor_cells(front_anchor, anchor):
+				if not has_floor(cell) or occupancy.has(cell):
+					return false
+
 	if is_table(data):
+		# 经营区最多 10 张桌子（小桌子 + 大桌子合计）
+		var existing_tables := 0
+		for other_anchor in objects.keys():
+			if other_anchor == anchor or ignore_cells.has(other_anchor):
+				continue
+			if is_table(get_placeable(int(objects[other_anchor]))):
+				existing_tables += 1
+		if existing_tables >= MAX_TABLES:
+			return false
 		# 桌子的整个 ZOC 必须为空（包括已放置的椅子）
 		for zoc_cell in table_zoc_cells(anchor, data, mirrored):
 			if occupancy.has(zoc_cell) and not ignore_cells.has(zoc_cell):
@@ -470,20 +601,25 @@ func can_place_object(anchor: Vector2i, data: PlaceableData, ignore_cells: Array
 			var side := chair_side_of(table_anchor, table_data, anchor, data.get_footprint_mirrored(mirrored), table_mirrored)
 			if side == &"":
 				return false
-			# 椅子必须完整落在 ZOC 内，且两张椅子必须位于相对的两条边
+			# 椅子必须完整落在 ZOC 内
 			var zoc := table_zoc_rect(table_anchor, table_data, table_mirrored)
 			for chair_cell in data.footprint_cells_mirrored(anchor, mirrored):
 				if not zoc.has_point(chair_cell):
 					return false
+			var capacity := maxi(2, table_data.tableCapacity)
 			var chairs: Array = table_chairs.get(table_anchor, [])
-			if chairs.size() >= 2:
+			if chairs.size() >= capacity:
 				return false
-			if chairs.size() == 1:
-				var other_data := get_placeable(int(objects.get(chairs[0], 0)))
-				var other_mirrored := is_object_mirrored(chairs[0])
-				var other_fp := other_data.get_footprint_mirrored(other_mirrored) if other_data != null else Vector2i.ZERO
-				var other_side := chair_side_of(table_anchor, table_data, chairs[0], other_fp, table_mirrored)
-				if other_side != _opposite_side(side):
+			# 每条边最多一把椅子
+			for existing_anchor in chairs:
+				var existing_data := get_placeable(int(objects.get(existing_anchor, 0)))
+				var existing_mirrored := is_object_mirrored(existing_anchor)
+				var existing_fp := existing_data.get_footprint_mirrored(existing_mirrored) if existing_data != null else Vector2i.ZERO
+				var existing_side := chair_side_of(table_anchor, table_data, existing_anchor, existing_fp, table_mirrored)
+				if existing_side == side:
+					return false
+				# 小桌子仍保持两张椅子在相对边
+				if capacity <= 2 and chairs.size() == 1 and existing_side != _opposite_side(side):
 					return false
 	else:
 		# 非椅子物品不能放进任何桌子的 ZOC
@@ -520,7 +656,48 @@ func place_object(anchor: Vector2i, data: PlaceableData, mirrored: bool = false)
 		var inventory: Inventory = storage_inventories[anchor]
 		inventory.ensureSlotCount(data.storageCapacity)
 		inventory.sanitizeSlots()
+	if is_counter(data):
+		_rebuild_counter_links()
 	return true
+
+# ==================== 柜台组合放置 ====================
+# 建造面板里只显示一个“柜台”；放置时由程序自动生成前体 + 后柜。
+func can_place_counter(anchor: Vector2i, mirrored: bool = false) -> bool:
+	var cabinet_data := _counter_cabinet_data()
+	var body_data := _counter_body_data()
+	if cabinet_data == null or body_data == null:
+		return false
+	if not can_place_object(anchor, cabinet_data, [], mirrored):
+		return false
+	var body_anchor := anchor + counter_part_offset(mirrored)
+	if not can_place_object(body_anchor, body_data, [], mirrored):
+		return false
+	for cell in counter_corridor_cells(body_anchor, anchor):
+		if not has_floor(cell) or occupancy.has(cell):
+			return false
+	return true
+
+func place_counter(anchor: Vector2i, mirrored: bool = false) -> bool:
+	if not can_place_counter(anchor, mirrored):
+		return false
+	var cabinet_data := _counter_cabinet_data()
+	var body_data := _counter_body_data()
+	if cabinet_data == null or body_data == null:
+		return false
+	if not place_object(anchor, cabinet_data, mirrored):
+		return false
+	var body_anchor := anchor + counter_part_offset(mirrored)
+	if not place_object(body_anchor, body_data, mirrored):
+		_remove_single_object(anchor, cabinet_data)
+		return false
+	return true
+
+func _counter_cabinet_data() -> PlaceableData:
+	_ensure_placeables_loaded()
+	for data in _placeables:
+		if is_counter_cabinet(data):
+			return data
+	return null
 
 # 点击 footprint 内任意一格都能拆除整个物品
 func remove_object(cell: Vector2i) -> bool:
@@ -532,6 +709,28 @@ func remove_object(cell: Vector2i) -> bool:
 
 func get_storage_inventory(anchor: Vector2i) -> Inventory:
 	return storage_inventories.get(anchor, null)
+
+func get_counter_anchor() -> Vector2i:
+	# 柜台柜子的库存/交互只属于后柜实体
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if is_counter_cabinet(data):
+			return anchor
+	return Vector2i(-1, -1)
+
+func get_counter_inventory() -> Inventory:
+	var anchor := get_counter_anchor()
+	if anchor.x < 0:
+		return null
+	var inventory := get_storage_inventory(anchor)
+	if inventory == null:
+		var data := get_placeable(int(objects.get(anchor, 0)))
+		if data != null and data.is_storage():
+			inventory = Inventory.new()
+			inventory.ensureSlotCount(data.storageCapacity)
+			inventory.sanitizeSlots()
+			storage_inventories[anchor] = inventory
+	return inventory
 
 func is_object_mirrored(anchor: Vector2i) -> bool:
 	return bool(mirrored_objects.get(anchor, false))
@@ -559,6 +758,14 @@ func _remove_single_object(anchor: Vector2i, data: PlaceableData) -> void:
 			chairs.erase(anchor)
 			table_chairs[table_anchor] = chairs
 		chair_tables.erase(anchor)
+	elif is_counter(data):
+		# 柜台前体和后柜一起移除
+		var partner := counter_partner(anchor)
+		counter_links.erase(anchor)
+		if partner.x >= 0:
+			counter_links.erase(partner)
+			if objects.has(partner):
+				_remove_single_object(partner, get_placeable(int(objects[partner])))
 
 	if data != null:
 		for cell in data.footprint_cells_mirrored(anchor, mirrored):
@@ -602,6 +809,31 @@ func pick_up_object(cell: Vector2i) -> Dictionary:
 			"chairs": chairs,
 		}
 
+	if is_counter(data):
+		var front_anchor := counter_front_anchor(anchor)
+		var cabinet_anchor := counter_cabinet_anchor(anchor)
+		if front_anchor.x >= 0 and cabinet_anchor.x >= 0:
+			var front_data := get_placeable(int(objects.get(front_anchor, 0)))
+			var cabinet_data := get_placeable(int(objects.get(cabinet_anchor, 0)))
+			if front_data != null and cabinet_data != null:
+				var cabinet_inventory: Inventory = storage_inventories.get(cabinet_anchor, null)
+				var rel := cabinet_anchor - front_anchor
+				var front_mirrored := is_object_mirrored(front_anchor)
+				var cabinet_mirrored := is_object_mirrored(cabinet_anchor)
+				_remove_single_object(front_anchor, front_data)
+				return {
+					"kind": "counter",
+					"anchor": front_anchor,
+					"id": front_data.itemId,
+					"mirrored": front_mirrored,
+					"chairs": [{
+						"rel": rel,
+						"id": cabinet_data.itemId,
+						"mirrored": cabinet_mirrored,
+						"inventory": cabinet_inventory,
+					}],
+				}
+
 	var inventory: Inventory = storage_inventories.get(anchor, null)
 	var single_mirrored := is_object_mirrored(anchor)
 	_remove_single_object(anchor, data)
@@ -622,34 +854,50 @@ func can_place_moved_group(group: Dictionary, anchor: Vector2i) -> bool:
 	var mirrored := bool(group.get("mirrored", false))
 	if not can_place_object(anchor, data, [], mirrored):
 		return false
-	if group["kind"] == "table":
-		for chair in group.get("chairs", []):
-			var chair_data := get_placeable(int(chair["id"]))
-			var chair_anchor: Vector2i = anchor + Vector2i(chair["rel"])
-			if not can_place_object(chair_anchor, chair_data, [], bool(chair.get("mirrored", false))):
+	var kind := String(group.get("kind", ""))
+	if kind == "table" or kind == "counter":
+		for part in group.get("chairs", []):
+			var part_data := get_placeable(int(part["id"]))
+			var part_anchor: Vector2i = anchor + Vector2i(part["rel"])
+			if not can_place_object(part_anchor, part_data, [], bool(part.get("mirrored", false))):
 				return false
+	if kind == "counter":
+		var parts: Array = group.get("chairs", [])
+		if not parts.is_empty():
+			var cabinet_anchor: Vector2i = anchor + Vector2i(parts[0]["rel"])
+			for cell in counter_corridor_cells(anchor, cabinet_anchor):
+				if not has_floor(cell) or occupancy.has(cell):
+					return false
 	return true
 
 func place_moved_group(group: Dictionary, anchor: Vector2i) -> bool:
 	if not can_place_moved_group(group, anchor):
 		return false
 	var data := get_placeable(int(group["id"]))
-	if group["kind"] == "single":
+	if String(group.get("kind", "")) == "single":
 		if not place_object(anchor, data, bool(group.get("mirrored", false))):
 			return false
 		if group.get("inventory") != null:
 			storage_inventories[anchor] = group["inventory"]
 		return true
 
-	# 桌子 + 椅子整体放置
+	# 桌子 + 椅子 / 柜台前体 + 后柜整体放置
 	if not place_object(anchor, data, bool(group.get("mirrored", false))):
 		return false
-	for chair in group.get("chairs", []):
-		var chair_data := get_placeable(int(chair["id"]))
-		var chair_anchor: Vector2i = anchor + Vector2i(chair["rel"])
-		if not place_object(chair_anchor, chair_data, bool(chair.get("mirrored", false))):
+	var placed_parts: Array[Vector2i] = []
+	for part in group.get("chairs", []):
+		var part_data := get_placeable(int(part["id"]))
+		var part_anchor: Vector2i = anchor + Vector2i(part["rel"])
+		if not place_object(part_anchor, part_data, bool(part.get("mirrored", false))):
+			for done_anchor in placed_parts:
+				var done_data := get_placeable(int(objects.get(done_anchor, 0)))
+				if done_data != null:
+					_remove_single_object(done_anchor, done_data)
 			_remove_single_object(anchor, data)
 			return false
+		placed_parts.append(part_anchor)
+		if part.get("inventory") != null:
+			storage_inventories[part_anchor] = part["inventory"]
 	return true
 
 func _rebuild_occupancy() -> void:
@@ -675,6 +923,52 @@ func _rebuild_object_links() -> void:
 			if table_anchor.x >= 0:
 				chair_tables[anchor] = table_anchor
 				table_chairs[table_anchor].append(anchor)
+	# 读档后也要为储物家具补上运行时库存（柜台靠这里拿菜）
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if data != null and data.is_storage() and not storage_inventories.has(anchor):
+			var inventory := Inventory.new()
+			inventory.ensureSlotCount(data.storageCapacity)
+			inventory.sanitizeSlots()
+			storage_inventories[anchor] = inventory
+	_rebuild_counter_links()
+
+func _rebuild_counter_links() -> void:
+	counter_links.clear()
+	for anchor in objects.keys():
+		var data := get_placeable(int(objects[anchor]))
+		if not is_counter_body(data):
+			continue
+		var body_mirrored := is_object_mirrored(anchor)
+		var cabinet_anchor: Vector2i = anchor - counter_part_offset(body_mirrored)
+		var other := get_placeable(int(objects.get(cabinet_anchor, 0)))
+		if is_counter_cabinet(other) and is_object_mirrored(cabinet_anchor) == body_mirrored:
+			counter_links[anchor] = cabinet_anchor
+			counter_links[cabinet_anchor] = anchor
+
+func _counter_body_data() -> PlaceableData:
+	_ensure_placeables_loaded()
+	for data in _placeables:
+		if is_counter_body(data):
+			return data
+	return null
+
+# 旧存档里的柜台只有一个 4×4 实体；加载后自动补上 4×1 前体，
+# 让它变成“前体 + 后柜 + 中间过道”的新结构。
+func _migrate_missing_counter_bodies() -> void:
+	var body_data := _counter_body_data()
+	if body_data == null:
+		return
+	for anchor in objects.keys().duplicate():
+		var data := get_placeable(int(objects.get(anchor, 0)))
+		if not is_counter_cabinet(data):
+			continue
+		if counter_front_anchor(anchor).x >= 0:
+			continue
+		var cabinet_mirrored := is_object_mirrored(anchor)
+		var front_anchor: Vector2i = anchor + counter_part_offset(cabinet_mirrored)
+		if can_place_object(front_anchor, body_data, [], cabinet_mirrored):
+			place_object(front_anchor, body_data, cabinet_mirrored)
 
 # ==================== 地板集合 ====================
 func get_default_floor_cells() -> Array[Vector2i]:
@@ -886,30 +1180,56 @@ func restore_snapshot() -> void:
 	for anchor in mirrored_objects.keys():
 		if not objects.has(anchor):
 			mirrored_objects.erase(anchor)
+	_migrate_missing_counter_bodies()
 
 # ==================== 存档 ====================
-func save_layout() -> bool:
-	var data := {
-		"floors": [],
-		"walls": [],
-		"zones": [],
-		"objects": [],
-	}
-	for cell in placed_floors.keys():
-		data["floors"].append([cell.x, cell.y, get_floor_style(cell)])
-	for cell in manual_walls.keys():
-		data["walls"].append([cell.x, cell.y, manual_walls[cell]])
-	for cell in zones.keys():
-		data["zones"].append([cell.x, cell.y, zones[cell]])
-	for anchor in objects.keys():
-		data["objects"].append([anchor.x, anchor.y, int(objects[anchor]), 1 if is_object_mirrored(anchor) else 0])
+# 只保存与场景无关的布局数据（地板 / 墙 / 区域 / 家具 + 镜像）。
+# 储物柜库存属于运行时数据，不写入存档，读档后由 _rebuild_object_links() 补空背包。
+const SAVE_VERSION: int = 2
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+func save_layout() -> bool:
+	var floors: Array = []
+	for cell in placed_floors.keys():
+		floors.append([cell.x, cell.y, int(placed_floors[cell])])
+	var walls: Array = []
+	for cell in manual_walls.keys():
+		walls.append([cell.x, cell.y, int(manual_walls[cell])])
+	var zone_list: Array = []
+	for cell in zones.keys():
+		zone_list.append([cell.x, cell.y, int(zones[cell])])
+	var object_list: Array = []
+	for anchor in objects.keys():
+		var item_id := int(objects[anchor])
+		# 跳过已经不存在于资源目录的旧物品，避免读档后出现空对象
+		if get_placeable(item_id) == null:
+			continue
+		object_list.append([anchor.x, anchor.y, item_id, 1 if is_object_mirrored(anchor) else 0])
+
+	var data := {
+		"version": SAVE_VERSION,
+		"floors": floors,
+		"walls": walls,
+		"zones": zone_list,
+		"objects": object_list,
+	}
+
+	var tmp_path := SAVE_PATH + ".tmp"
+	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
-		push_error("InnManager: 无法写入存档 %s" % SAVE_PATH)
+		push_error("InnManager: 无法写入 %s" % tmp_path)
 		return false
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
+
+	# 先写临时文件再替换，尽量避免写到一半导致存档损坏
+	var save_global := ProjectSettings.globalize_path(SAVE_PATH)
+	var tmp_global := ProjectSettings.globalize_path(tmp_path)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(save_global)
+	var err := DirAccess.rename_absolute(tmp_global, save_global)
+	if err != OK:
+		push_error("InnManager: 无法替换存档 %s (err=%d)" % [SAVE_PATH, err])
+		return false
 	return true
 
 func load_layout() -> bool:
@@ -917,46 +1237,69 @@ func load_layout() -> bool:
 		return false
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null:
+		push_warning("InnManager: 无法读取 %s" % SAVE_PATH)
 		return false
 	var text := file.get_as_text()
 	file.close()
-	var parsed = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("InnManager: 存档格式不正确，已忽略")
-		return false
 
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		push_warning("InnManager: 存档不是有效的 JSON 对象")
+		return false
+	var data: Dictionary = parsed
+
+	# 读档前清空当前布局（默认地板由 get_floor_cells() 自动提供，不需要存）
 	placed_floors.clear()
 	manual_walls.clear()
 	zones.clear()
 	objects.clear()
 	mirrored_objects.clear()
-	storage_inventories.clear()
 	occupancy.clear()
+	storage_inventories.clear()
+	table_chairs.clear()
+	chair_tables.clear()
+	counter_links.clear()
 
-	for item in parsed.get("floors", []):
-		if item is Array and item.size() >= 2:
-			# 旧存档没有第 3 个字段，默认按木地板处理
-			var style := int(item[2]) if item.size() >= 3 else FLOOR_STYLE_WOOD
-			placed_floors[Vector2i(int(item[0]), int(item[1]))] = style
-	for item in parsed.get("walls", []):
-		if item is Array and item.size() >= 3:
-			manual_walls[Vector2i(int(item[0]), int(item[1]))] = int(item[2])
-	for item in parsed.get("zones", []):
-		if item is Array and item.size() >= 3:
-			zones[Vector2i(int(item[0]), int(item[1]))] = int(item[2])
-	for item in parsed.get("objects", []):
-		if item is Array and item.size() >= 3:
-			var item_id := int(item[2])
-			if item_id > 0:
-				var anchor := Vector2i(int(item[0]), int(item[1]))
-				objects[anchor] = item_id
-				if item.size() >= 4 and int(item[3]) == 1:
-					mirrored_objects[anchor] = true
+	var floors: Variant = data.get("floors", [])
+	if floors is Array:
+		for entry in floors:
+			if entry is Array and entry.size() >= 3:
+				placed_floors[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2])
+
+	var walls: Variant = data.get("walls", [])
+	if walls is Array:
+		for entry in walls:
+			if entry is Array and entry.size() >= 3:
+				manual_walls[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2])
+
+	var zone_list: Variant = data.get("zones", [])
+	if zone_list is Array:
+		for entry in zone_list:
+			if entry is Array and entry.size() >= 3:
+				var zone := int(entry[2])
+				if zone == Zone.NONE:
+					continue
+				zones[Vector2i(int(entry[0]), int(entry[1]))] = zone
+
+	var object_list: Variant = data.get("objects", [])
+	if object_list is Array:
+		for entry in object_list:
+			if not (entry is Array) or entry.size() < 3:
+				continue
+			var item_id := int(entry[2])
+			if get_placeable(item_id) == null:
+				continue
+			var anchor := Vector2i(int(entry[0]), int(entry[1]))
+			objects[anchor] = item_id
+			if entry.size() >= 4 and int(entry[3]) != 0:
+				mirrored_objects[anchor] = true
+
 	_rebuild_occupancy()
 	_rebuild_object_links()
+	_migrate_missing_counter_bodies()
 	return true
 
-# 本次运行第一次进入客栈时读取一次存档；之后以内存中的布局为准
+# 本次运行第一次进入客栈时读取一次磁盘存档，之后以内存里的布局为准。
 func ensure_loaded() -> void:
 	if _loaded_from_disk:
 		return
@@ -974,3 +1317,4 @@ func reset_layout() -> void:
 	storage_inventories.clear()
 	table_chairs.clear()
 	chair_tables.clear()
+	counter_links.clear()

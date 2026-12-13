@@ -42,15 +42,19 @@ func _change_scene(path: String) -> void:
 	if _transitioning:
 		return
 	_transitioning = true
-	var error := get_tree().change_scene_to_file(path)
-	if error != OK:
-		_transitioning = false
-		push_error("SceneRouter: 无法切换场景 %s，错误码 %d" % [path, error])
-		return
+	# 入口区域是在物理回调里触发的；直接换场景会在物理回调中移除碰撞体，
+	# 这里延迟到空闲帧再执行，避免 Godot 报 CollisionObject 移除错误。
+	call_deferred("_change_scene_deferred", path)
 	# 场景切换在帧末完成，等两帧后再解锁，避免同一次输入重复触发
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_transitioning = false
+
+func _change_scene_deferred(path: String) -> void:
+	var error := get_tree().change_scene_to_file(path)
+	if error != OK:
+		_transitioning = false
+		push_error("SceneRouter: 无法切换场景 %s，错误码 %d" % [path, error])
 
 # 读取并清空「返回主地图出生点」标记
 func consume_return_spawn() -> int:

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://ui/objects/cupboard_ui.gd" id="1_cupboard"]
-[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="2_theme"]
+[ext_resource type="Script" uid="uid://w3vsgabm0wsy" path="res://ui/objects/cupboard_ui.gd" id="1_cupboard"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="2_theme"]
 [ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="3_font"]
 
 [node name="CupboardUi" type="Control"]

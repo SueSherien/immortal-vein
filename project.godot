@@ -19,10 +19,13 @@ config/icon="res://icon.svg"
 
 TimeManager="*uid://xn1fs2d5xnno"
 FarmManager="*uid://dft8ns1ml3poo"
+WorldGridManager="*res://scripts/world_grid_manager.gd"
 InnManager="*res://scripts/inn_manager.gd"
 SceneRouter="*res://scripts/scene_router.gd"
 CookingManager="*res://scripts/cooking_manager.gd"
 GroundItemManager="*res://scripts/ground_item_manager.gd"
+BusinessManager="*res://scripts/business_manager.gd"
+DiningManager="*res://scripts/dining_manager.gd"
 
 [display]
 
@@ -48,7 +51,7 @@ folder_colors={
 "res://resources/": "purple",
 "res://scenes/": "green",
 "res://scripts/": "pink",
-"res://tilesets/": "yellow",
+"res://themes/": "yellow",
 "res://ui/": "blue"
 }
 

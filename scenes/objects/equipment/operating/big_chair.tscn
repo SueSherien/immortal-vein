@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://c5qcicj7s7fyg"]
+
+[ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_x0d70"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3nw2e"]
+atlas = ExtResource("1_x0d70")
+region = Rect2(0, 224, 64, 48)
+
+[node name="BigChair" type="StaticBody2D" unique_id=1070141001]
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=125531210]
+texture = SubResource("AtlasTexture_3nw2e")
+offset = Vector2(0, -20)

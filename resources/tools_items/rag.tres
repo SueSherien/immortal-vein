@@ -1,13 +1,18 @@
-[gd_resource type="Resource" script_class="ToolData" format=3]
+[gd_resource type="Resource" script_class="ToolData" format=3 uid="uid://cdi443h4ji074"]
 
-[ext_resource type="Script" path="res://resources/tools_items/tool_data.gd" id="1_tool"]
+[ext_resource type="Texture2D" uid="uid://dq24ssob3xpm8" path="res://assets/items/item_icon_usual.png" id="1_oqvg6"]
+[ext_resource type="Script" uid="uid://b0ecie7rh87vy" path="res://resources/tools_items/tool_data.gd" id="1_tool"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aog88"]
+atlas = ExtResource("1_oqvg6")
+region = Rect2(320, 0, 32, 32)
 
 [resource]
 script = ExtResource("1_tool")
+toolType = 5
 itemId = 20
 itemName = "抹布"
-kind = 2
+itemTexture = SubResource("AtlasTexture_aog88")
 maxStack = 1
 description = "清理脏桌面"
-toolType = 5
-useAnimation = ""
+kind = 2

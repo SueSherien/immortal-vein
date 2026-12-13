@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://b7hm2fu1bdjg2"]
+
+[ext_resource type="Script" uid="uid://kr40yd6vju30" path="res://scenes/objects/equipment/operating/table.gd" id="0_table"]
+[ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="2_vvg2p"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3p452"]
+atlas = ExtResource("2_vvg2p")
+region = Rect2(0, 0, 96, 80)
+
+[node name="BigTable" type="StaticBody2D" unique_id=743596706]
+script = ExtResource("0_table")
+slotCount = 4
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=779520756]
+texture = SubResource("AtlasTexture_3p452")
+offset = Vector2(0, -20)
+
+[node name="DishSlot0" type="Marker2D" parent="." unique_id=1520821985]
+position = Vector2(-16, -45)
+
+[node name="DishSlot1" type="Marker2D" parent="." unique_id=1521902720]
+position = Vector2(12, -45)
+
+[node name="DishSlot2" type="Marker2D" parent="." unique_id=1895201785]
+position = Vector2(0, -23)
+
+[node name="DishSlot3" type="Marker2D" parent="." unique_id=94727346]
+position = Vector2(29, -33)

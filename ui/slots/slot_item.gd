@@ -9,6 +9,10 @@ class_name SlotItem
 var slotData: Slot
 
 func updateDisplay():
+	if not is_node_ready():
+		await ready
+	if itemTexture == null or amountLabel == null:
+		return
 	if not slotData or not slotData.item:
 		itemTexture.visible = false
 		amountLabel.visible = false

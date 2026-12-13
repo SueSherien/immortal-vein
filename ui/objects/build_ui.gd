@@ -98,6 +98,7 @@ func _ready() -> void:
 	_save_button.pressed.connect(func(): save_requested.emit())
 	_restore_button.pressed.connect(func(): restore_requested.emit())
 	_exit_button.pressed.connect(func(): exit_requested.emit())
+	_save_button.tooltip_text = "保存客栈布局"
 
 	_apply_icons()
 	_build_equipment_buttons()
@@ -118,12 +119,14 @@ func _make_icon(atlas: Texture2D, region: Rect2) -> AtlasTexture:
 	texture.region = region
 	return texture
 
-# 根据 PlaceableData 动态生成厨房 / 经营用品按钮
+# 根据 PlaceableData 动态生成厨房 / 经营 / 设备按钮
 func _build_equipment_buttons() -> void:
 	var kitchen_group := ButtonGroup.new()
 	var operating_group := ButtonGroup.new()
+	var equipment_group := ButtonGroup.new()
 	_fill_equipment_grid(_kitchen_grid, PlaceableData.Category.KITCHEN, kitchen_group)
 	_fill_equipment_grid(_operating_grid, PlaceableData.Category.OPERATING, operating_group)
+	_fill_equipment_grid(_equipment_grid, PlaceableData.Category.EQUIPMENT, equipment_group)
 
 func _fill_equipment_grid(grid: GridContainer, category: int, group: ButtonGroup) -> void:
 	for child in grid.get_children():
@@ -306,23 +309,13 @@ func _apply_category(category: int) -> void:
 	var show_brush := category == Category.FLOOR or category == Category.ZONE
 	_brush_label.visible = show_brush
 	_brush_grid.visible = show_brush
-	if category == Category.FLOOR:
-		# 地板固定 2×2，禁用其它笔刷尺寸
-		_brush_label.text = "笔刷大小（地板固定 2×2）"
-		_brush_1_button.disabled = true
-		_brush_2_button.disabled = false
-		_brush_4_button.disabled = true
-		_brush_1_button.button_pressed = false
-		_brush_2_button.button_pressed = true
-		_brush_4_button.button_pressed = false
-	else:
-		_brush_label.text = "笔刷大小"
-		_brush_1_button.disabled = false
-		_brush_2_button.disabled = false
-		_brush_4_button.disabled = false
-		_brush_1_button.button_pressed = _brush_size == 1
-		_brush_2_button.button_pressed = _brush_size == 2
-		_brush_4_button.button_pressed = _brush_size == 4
+	_brush_label.text = "笔刷大小"
+	_brush_1_button.disabled = false
+	_brush_2_button.disabled = false
+	_brush_4_button.disabled = false
+	_brush_1_button.button_pressed = _brush_size == 1
+	_brush_2_button.button_pressed = _brush_size == 2
+	_brush_4_button.button_pressed = _brush_size == 4
 
 	var show_delete := category == Category.WALL or category == Category.FLOOR or category == Category.ZONE
 	_delete_button.visible = show_delete
@@ -346,7 +339,7 @@ func _apply_category(category: int) -> void:
 		Category.FLOOR:
 			_place_mode = PlaceMode.FLOOR
 			_title_label.text = "地板"
-			_description_label.text = "地板固定使用 2×2 笔刷，按 2 格步进对齐。\n选择木地板 / 石板后左键铺设；勾选删除地板后点击可拆除。"
+			_description_label.text = "选择 1×1 / 2×2 / 4×4 笔刷铺设地板。\n选择木地板 / 石板后左键铺设；勾选删除地板后点击可拆除。"
 			_wood_floor_button.button_pressed = _floor_style == InnManager.FLOOR_STYLE_WOOD
 			_stone_floor_button.button_pressed = _floor_style == InnManager.FLOOR_STYLE_STONE
 		Category.ZONE:
@@ -366,9 +359,10 @@ func _apply_category(category: int) -> void:
 			_description_label.text = "只能放在橙色经营区。"
 			_ensure_equipment_selection(PlaceableData.Category.OPERATING)
 		Category.EQUIPMENT:
-			_place_mode = PlaceMode.NONE
+			_place_mode = PlaceMode.OBJECT
 			_title_label.text = "设备"
-			_description_label.text = "设备分类暂未开放。"
+			_description_label.text = "设备放置区域不限。\n靠近后按空格交互。"
+			_ensure_equipment_selection(PlaceableData.Category.EQUIPMENT)
 		Category.DECORATION:
 			_place_mode = PlaceMode.NONE
 			_title_label.text = "装饰"
@@ -426,9 +420,6 @@ func _on_operating_zone_pressed() -> void:
 
 func _on_brush_pressed(size: int) -> void:
 	if _updating:
-		return
-	# 地板固定 2×2，忽略其它尺寸
-	if _category == Category.FLOOR:
 		return
 	_brush_size = size
 	selection_changed.emit(_place_mode, _wall_variant)

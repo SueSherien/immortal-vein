@@ -1,0 +1,22 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scenes/characters/core/character_state_machine.gd" id="1_script"]
+[ext_resource type="Script" path="res://scenes/characters/core/states/idle_state.gd" id="2_idle"]
+[ext_resource type="Script" path="res://scenes/characters/core/states/move_state.gd" id="3_move"]
+[ext_resource type="Script" path="res://scenes/characters/core/states/action_state.gd" id="4_action"]
+[ext_resource type="Script" path="res://scenes/characters/core/states/sit_state.gd" id="5_sit"]
+
+[node name="CharacterStateMachine" type="Node"]
+script = ExtResource("1_script")
+
+[node name="Idle" type="Node" parent="."]
+script = ExtResource("2_idle")
+
+[node name="Move" type="Node" parent="."]
+script = ExtResource("3_move")
+
+[node name="Action" type="Node" parent="."]
+script = ExtResource("4_action")
+
+[node name="Sit" type="Node" parent="."]
+script = ExtResource("5_sit")

@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://bechpywbxcpuu"]
+
+[ext_resource type="Script" uid="uid://ccstldtcqpjt1" path="res://scenes/objects/equipment/wardrobe/wardrobe.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="2_xym7t"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h2s8s"]
+atlas = ExtResource("2_xym7t")
+region = Rect2(112, 0, 48, 112)
+
+[node name="Wardrobe" type="StaticBody2D" unique_id=110053543]
+script = ExtResource("1_script")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1379728011]
+texture = SubResource("AtlasTexture_h2s8s")
+offset = Vector2(0, -20)

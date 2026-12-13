@@ -13,6 +13,7 @@
 [ext_resource type="Resource" uid="uid://r6e25nx0iwfw" path="res://resources/food_material/mianfen.tres" id="11_nwrhn"]
 [ext_resource type="Resource" uid="uid://drfk5cwkk0eg4" path="res://resources/tools_items/hoe.tres" id="12_k7l14"]
 [ext_resource type="Resource" uid="uid://d30csq0fkcu4m" path="res://resources/tools_items/shovel.tres" id="13_m4w5c"]
+[ext_resource type="Resource" uid="uid://cdi443h4ji074" path="res://resources/tools_items/rag.tres" id="14_m4w5c"]
 
 [sub_resource type="Resource" id="Resource_k0lcj"]
 script = ExtResource("2_7yag8")
@@ -82,6 +83,8 @@ metadata/_custom_type_script = "uid://ja2bmk6vhhnc"
 
 [sub_resource type="Resource" id="Resource_u2lj3"]
 script = ExtResource("2_7yag8")
+item = ExtResource("14_m4w5c")
+count = 1
 metadata/_custom_type_script = "uid://ja2bmk6vhhnc"
 
 [sub_resource type="Resource" id="Resource_lr0p4"]

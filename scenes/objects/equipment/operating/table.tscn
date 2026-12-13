@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://bd6g8tt0tpn8l"]
 
+[ext_resource type="Script" path="res://scenes/objects/equipment/operating/table.gd" id="0_table"]
 [ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_gp3sh"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g81lp"]
@@ -7,6 +8,7 @@ atlas = ExtResource("1_gp3sh")
 region = Rect2(16, 80, 64, 64)
 
 [node name="Table" type="StaticBody2D" unique_id=291985031]
+script = ExtResource("0_table")
 
 [node name="Sprite" type="Sprite2D" parent="." unique_id=461628606]
 texture = SubResource("AtlasTexture_g81lp")
@@ -15,3 +17,9 @@ offset = Vector2(0, -20)
 [node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=1328875520]
 position = Vector2(0, -19)
 polygon = PackedVector2Array(3, 23, 20, 14, -10, -2, -21, 1, -22, 9)
+
+[node name="DishSlot0" type="Marker2D" parent="."]
+position = Vector2(-12, -36)
+
+[node name="DishSlot1" type="Marker2D" parent="."]
+position = Vector2(12, -36)

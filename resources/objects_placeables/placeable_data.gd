@@ -13,6 +13,8 @@ class_name PlaceableData
 enum Category {
 	KITCHEN,    # 厨房用品
 	OPERATING,  # 经营用品
+	EQUIPMENT,  # 设备（衣柜等交互设备）
+	WORLD,      # 世界场景可放置物（inn 以外，由 WorldGridManager 管理）
 }
 
 enum RequiredZone {
@@ -26,6 +28,8 @@ enum Role {
 	NONE,
 	TABLE,
 	CHAIR,
+	COUNTER,          # 柜台前体（4×1，菜单侧）
+	COUNTER_CABINET,  # 柜台后柜（4×1，储物/交互侧）
 }
 
 # 放置到地图上时实例化的场景
@@ -38,6 +42,8 @@ enum Role {
 @export var role: Role = Role.NONE
 # 占地面积（沿 x / y 方向的菱形格数），至少 1×1
 @export var footprint: Vector2i = Vector2i.ONE
+# 全局唯一/数量上限；0 = 不限。柜台使用 1。
+@export var maxPlacements: int = 0
 # 贴图相对「占地前角格中心」的像素偏移，用于微调美术对齐
 @export var visualOffset: Vector2 = Vector2.ZERO
 # 镜像贴图（美术预先导出的镜像版本；中键切换时直接替换，不做 Sprite.flip_h）
@@ -46,6 +52,14 @@ enum Role {
 # 默认 false：按 footprint 自动生成每格一个菱形碰撞体；
 # 大型物品需要精确碰撞时设为 true，然后在场景里编辑碰撞多边形。
 @export var useSceneCollision: bool = false
+
+# 是否出现在建造面板中；组合物品的内部实体可以设为 false
+@export var buildable: bool = true
+
+# 桌子可容纳的椅子/客人数；大桌子可以更多
+@export var tableCapacity: int = 2
+# 没有镜像贴图时也允许旋转占地/占用（用于贴图留空的新家具）
+@export var mirrorable: bool = false
 
 # 储物类装备（Storage Cabinet）的属性与容量；容量按具体箱子决定
 @export var storageType: String = ""

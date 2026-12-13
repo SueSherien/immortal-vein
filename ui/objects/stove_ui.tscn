@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bchjg8aw88i8v"]
 
-[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="1_theme"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://bnj6w4u4x34kv" path="res://ui/objects/stove_ui.gd" id="2_script"]
 
 [node name="StoveUi" type="Control"]

@@ -2,7 +2,7 @@
 
 [ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_ycii3"]
 [ext_resource type="Resource" uid="uid://c2fqdybsgb6yd" path="res://resources/plants/plant_jiang.tres" id="2_ycii3"]
-[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="3_lhgtl"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://scripts/item_data.gd" id="3_lhgtl"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_45jnd"]
 atlas = ExtResource("1_ycii3")

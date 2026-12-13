@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharacterPartData" format=3 uid="uid://duhk45ijt3tib"]
+
+[ext_resource type="Script" uid="uid://b6r16m43rcduw" path="res://resources/characters/character_part_data.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://d1tw1p6btionw" path="res://assets/characters/cloth_human_suit_idle_0.png" id="2_idle"]
+[ext_resource type="Texture2D" uid="uid://bdcyud5nnasjq" path="res://assets/characters/char_human_body_walk_0.png" id="3_walk"]
+[ext_resource type="Texture2D" uid="uid://chqgpymdlyxup" path="res://assets/characters/char_human_body_sit_0.png" id="4_sit"]
+
+[resource]
+script = ExtResource("1_script")
+part_id = &"cloth_default"
+display_name = "默认衣服"
+slot = 3
+idle_texture = ExtResource("2_idle")
+walk_texture = ExtResource("3_walk")
+sit_texture = ExtResource("4_sit")
+z_index = 10

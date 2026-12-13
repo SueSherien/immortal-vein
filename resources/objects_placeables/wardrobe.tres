@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PlaceableData" format=3 uid="uid://cbextmq8da27t"]
+
+[ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
+[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="1_hsxal"]
+[ext_resource type="PackedScene" uid="uid://bechpywbxcpuu" path="res://scenes/objects/equipment/wardrobe/wardrobe.tscn" id="2_scene"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hsxal"]
+atlas = ExtResource("1_hsxal")
+region = Rect2(112, 0, 48, 112)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b2v0x"]
+atlas = ExtResource("1_hsxal")
+region = Rect2(160, 0, 48, 112)
+
+[resource]
+script = ExtResource("1_data")
+scene = ExtResource("2_scene")
+category = 2
+footprint = Vector2i(2, 1)
+mirroredTexture = SubResource("AtlasTexture_b2v0x")
+itemId = 106
+itemName = "衣柜"
+itemTexture = SubResource("AtlasTexture_hsxal")

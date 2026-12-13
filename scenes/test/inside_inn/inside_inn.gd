@@ -15,17 +15,19 @@ const DROP_DIRECTIONS: Array[Vector2i] = [
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
 ]
 
+const DINER_SCENE: PackedScene = preload("res://scenes/characters/npc/npc_actor.tscn")
+const DEFAULT_APPEARANCE_PATH: String = "res://resources/characters/appearances/player_default.tres"
+const RAG_PATH: String = "res://resources/tools_items/rag.tres"
+const MAX_HELD_DISHES: int = 2
+
 # 地形 ID（custom_tilesets.tres）
 const FLOOR_TERRAIN_WOOD: int = 4
 const FLOOR_TERRAIN_STONE: int = 7
 const TERRAIN_SET: int = 0
 
-# 地板笔刷固定 2×2，并按默认地板的角对齐；拖拽时步进也是 2 格。
-const FLOOR_BRUSH_SIZE: int = 2
-
 # 墙体图集（original_tileset.tres）：source 2 = 高墙，source 3 = 矮墙。
 # 墙瓦片区域为 32×128，绘制时底边对齐格子底顶点。
-const WALL_TILE_SET: TileSet = preload("res://tilesets/original_tileset.tres")
+const WALL_TILE_SET: TileSet = preload("res://themes/original_tileset.tres")
 const WALL_TEXTURE_HEIGHT: float = 128.0
 
 @onready var _ground: War3TileMapLayer = $TileMap/InsideGround
@@ -45,8 +47,11 @@ const WALL_TEXTURE_HEIGHT: float = 128.0
 @onready var _editor_camera: Camera2D = $EditorCamera
 @onready var _stove_ui: Control = $UILayer/StoveUi
 @onready var _cupboard_ui: Control = $UILayer/CupboardUi
+@onready var _custom_appearance_ui: CustomAppearanceUi = $UILayer/CustomAppearance
 @onready var _prompt: Control = $PromptLayer/Prompt
 @onready var _prompt_label: Label = $PromptLayer/Prompt/Margin/Label
+@onready var _dining_ui: OrderUI = $DiningCanvas/OrderUI
+@onready var _diner_spawn_point: DinerSpawnPoint = $DinerSpawnPoint
 
 var _mode: int = BuildUi.PlaceMode.FLOOR
 var _wall_variant: int = BuildUi.WallVariant.SHORT
@@ -74,8 +79,18 @@ var _suppress_paint_until_release: bool = false
 var _cooking_overlay: Node2D = null
 var _stove_labels: Dictionary = {}
 
+# 餐饮循环
+var _held_dishes: Array[DishData] = []
+var _party_actors: Dictionary = {}      # table_key -> Array[NpcActor]
+var _interaction_table: Vector2i = Vector2i(-1, -1)
+var _diner_base_appearance: CharacterAppearance = null
+var _diner_hairs: Array[CharacterPartData] = []
+var _diner_eyes: Array[CharacterPartData] = []
+var _near_counter: bool = false
+
 # ==================== 生命周期 ====================
 func _ready() -> void:
+	add_to_group("inn_scene")
 	# 客栈里不进行种植，先断开 FarmManager 对旧场景地形层的引用。
 	# 作物数据仍保留在 cropMap 中，回到主地图后会重新挂载。
 	FarmManager.detach()
@@ -104,8 +119,24 @@ func _ready() -> void:
 	_build_ui.move_remove_requested.connect(_on_move_remove_requested)
 	_stove_ui.closed.connect(_on_ui_closed)
 	_cupboard_ui.closed.connect(_on_ui_closed)
+	_custom_appearance_ui.closed.connect(_on_ui_closed)
 	_stove_ui.cooking_cancelled.connect(_on_cooking_cancelled)
 	CookingManager.stove_state_changed.connect(_on_stove_state_changed)
+
+	_load_diner_appearance()
+	_dining_ui.order_pressed.connect(_on_order_card_pressed)
+	DiningManager.tables_changed.connect(_on_dining_tables_changed)
+	DiningManager.table_state_changed.connect(_on_table_state_changed)
+	DiningManager.table_order_changed.connect(_on_table_order_changed)
+	DiningManager.orders_changed.connect(_on_orders_changed)
+	DiningManager.party_spawn_requested.connect(_on_party_spawn_requested)
+	DiningManager.party_despawn_requested.connect(_on_party_despawn_requested)
+	BusinessManager.business_state_changed.connect(_on_business_state_changed)
+
+	if _diner_spawn_point != null:
+		_diner_spawn_point.global_position = _cell_center(SPAWN_CELL)
+		if not _diner_spawn_point.is_configured():
+			_diner_spawn_point.spawn_cell = SPAWN_CELL
 
 	_cooking_overlay = Node2D.new()
 	_cooking_overlay.name = "CookingOverlay"
@@ -113,6 +144,8 @@ func _ready() -> void:
 	add_child(_cooking_overlay)
 
 	_repaint_all()
+	_refresh_dining_visuals()
+	_update_dining_ui()
 
 	if SceneRouter.inn_mode == SceneRouter.InnMode.EDIT:
 		_enter_edit_mode()
@@ -122,12 +155,23 @@ func _ready() -> void:
 func is_edit_mode() -> bool:
 	return SceneRouter.inn_mode == SceneRouter.InnMode.EDIT
 
+func _exit_tree() -> void:
+	remove_from_group("inn_scene")
+	DiningManager.detach_scene()
+
 func _enter_edit_mode() -> void:
+	# 编辑模式没有营业界面；进入装修即停止营业，避免布局锁死。
+	if BusinessManager.is_open:
+		BusinessManager.close_business()
+	if _dining_ui != null:
+		_dining_ui.set_active(false)
+
 	# 编辑模式下没有玩家角色
 	_player.visible = false
 	_player.set_physics_process(false)
 	_player.set_process(false)
 	_player.set_process_unhandled_input(false)
+	_player.set_character_input_enabled(false)
 	var shape := _player.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if shape:
 		shape.disabled = true
@@ -161,6 +205,11 @@ func _enter_visit_mode() -> void:
 	_zone_overlay.edit_guides_visible = false
 	_update_zone_visibility()
 	_set_player_frozen(false)
+	_ensure_player_rag()
+	if _dining_ui != null:
+		_dining_ui.set_active(BusinessManager.is_open)
+	_update_dining_ui()
+	_restore_persisted_parties()
 
 func _process(delta: float) -> void:
 	if is_edit_mode():
@@ -176,6 +225,7 @@ func _process(delta: float) -> void:
 					SceneRouter.exit_inn()
 		_update_interaction()
 		_update_cooking_overlay()
+		_update_dining_proximity()
 
 	_update_hover()
 
@@ -218,7 +268,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 拜访模式：靠近灶台 / 储物柜按空格交互
 	if _active_ui != null:
 		return
-	if event.is_action_pressed("ui_accept") and _nearest_interactable != null:
+	if event.is_action_pressed("ui_accept") and (_nearest_interactable != null or _interaction_table.x >= 0):
 		get_viewport().set_input_as_handled()
 		_interact()
 
@@ -247,6 +297,11 @@ func _paint_at_mouse(from_press: bool = false) -> void:
 		_repaint_all()
 
 func _try_place(cell: Vector2i, allow_pickup: bool = true) -> bool:
+	# 营业期间锁定布局修改
+	if BusinessManager.is_open:
+		_build_ui.flash_status("营业中不能修改布局")
+		return false
+
 	# 正在移动物品：点击空地放下
 	if not _moving_group.is_empty():
 		var moving_data := InnManager.get_placeable(int(_moving_group["id"]))
@@ -277,6 +332,9 @@ func _try_place(cell: Vector2i, allow_pickup: bool = true) -> bool:
 	# 已经选中物品类型准备放置时，占用格只显示红色禁止放置，不能顺手移动已有物品；
 	# 需要移动物品时先右键取消选择，回到纯鼠标状态再点击物品。
 	if allow_pickup and _mode != BuildUi.PlaceMode.OBJECT and InnManager.occupancy.has(cell):
+		if DiningManager.is_dirty_object_at(cell):
+			_build_ui.flash_status("脏桌需要先清理，不能移动")
+			return false
 		var picked := InnManager.pick_up_object(cell)
 		if not picked.is_empty():
 			_moving_group = picked
@@ -302,6 +360,8 @@ func _try_place(cell: Vector2i, allow_pickup: bool = true) -> bool:
 				return false
 			# 鼠标所在格视为占地中心，反推后角锚点
 			var anchor := InnManager.object_anchor_for_center(cell, data, _mirror_selected)
+			if InnManager.is_counter_cabinet(data):
+				return InnManager.place_counter(anchor, _mirror_selected)
 			return InnManager.place_object(anchor, data, _mirror_selected)
 	return false
 
@@ -322,14 +382,21 @@ func _toggle_mirror() -> void:
 	# 移动中的物品：整组一起切换镜像贴图，椅子相对桌子的位置也一起镜像
 	if not _moving_group.is_empty():
 		var base_data := InnManager.get_placeable(int(_moving_group["id"]))
-		if base_data == null or base_data.mirroredTexture == null:
+		if base_data == null or (base_data.mirroredTexture == null and not base_data.mirrorable):
 			return
 		var new_state := not bool(_moving_group.get("mirrored", false))
 		_moving_group["mirrored"] = new_state
-		var table_footprint := base_data.get_footprint()
-		for chair in _moving_group.get("chairs", []):
-			chair["rel"] = InnManager.mirror_group_rel(Vector2i(chair["rel"]), table_footprint)
-			chair["mirrored"] = new_state
+		if String(_moving_group.get("kind", "")) == "counter":
+			# 柜台组合竖直/水平镜像时，前后实体的相对偏移交换 x/y
+			for part in _moving_group.get("chairs", []):
+				var rel: Vector2i = part["rel"]
+				part["rel"] = Vector2i(rel.y, rel.x)
+				part["mirrored"] = new_state
+		else:
+			var table_footprint := base_data.get_footprint()
+			for chair in _moving_group.get("chairs", []):
+				chair["rel"] = InnManager.mirror_group_rel(Vector2i(chair["rel"]), table_footprint)
+				chair["mirrored"] = new_state
 		_build_move_ghost()
 		_build_ui.flash_status("已切换镜像贴图" if new_state else "已恢复原贴图")
 		_update_hover()
@@ -338,7 +405,7 @@ func _toggle_mirror() -> void:
 	if _mode != BuildUi.PlaceMode.OBJECT:
 		return
 	var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
-	if data == null or data.mirroredTexture == null:
+	if data == null or (data.mirroredTexture == null and not data.mirrorable):
 		return
 	_mirror_selected = not _mirror_selected
 	if _ghost != null:
@@ -395,6 +462,9 @@ func _repaint_all() -> void:
 	_update_zone_visibility()
 	_update_cooking_overlay()
 	_update_hover()
+	DiningManager.refresh_tables()
+	_refresh_dining_visuals()
+	_update_dining_ui()
 
 func _repaint_floors() -> void:
 	for sub in _ground.get_corner_layers():
@@ -698,20 +768,28 @@ func _rebuild_wall_collision() -> void:
 
 # ==================== 交互（拜访模式） ====================
 func _update_interaction() -> void:
+	_interaction_table = Vector2i(-1, -1)
 	if _active_ui != null:
 		_prompt.visible = false
 		return
 
 	_nearest_interactable = null
+	_interaction_table = _find_nearest_table_in_range()
+	if _interaction_table.x >= 0:
+		_prompt.visible = true
+		_prompt_label.text = _table_prompt_text(_interaction_table)
+		return
 	var best := INTERACT_RANGE
 	for anchor in _object_nodes.keys():
 		var node: Node2D = _object_nodes[anchor]
 		if not is_instance_valid(node):
 			continue
-		if not (node is Stove or node is StorageCabinet):
-			continue
-		# 多格家具按占地范围内最近的格子计算距离，站在任意一侧都能交互
 		var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+		var counter_cabinet := InnManager.is_counter_cabinet(data)
+		if not (node is Stove or node is StorageCabinet or node is Wardrobe or counter_cabinet):
+			continue
+		# 多格家具按占地范围内最近的格子计算距离，站在任意一侧都能交互；
+		# 柜台后柜按整体占地判断，玩家可以站在前后过道里操作。
 		var distance := INF
 		if data != null:
 			var mirrored := InnManager.is_object_mirrored(anchor)
@@ -734,8 +812,24 @@ func _update_interaction() -> void:
 			_prompt_label.text = "按空格使用灶台"
 	elif _nearest_interactable is StorageCabinet:
 		_prompt_label.text = "按空格打开储物柜"
+	elif _nearest_interactable is Wardrobe:
+		_prompt_label.text = "按空格更换外观"
+	elif _nearest_is_counter_cabinet():
+		_prompt_label.text = "按空格打开柜台柜子"
+
+func _nearest_is_counter_cabinet() -> bool:
+	if _nearest_interactable == null:
+		return false
+	var anchor := _interactable_anchor(_nearest_interactable)
+	var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+	return InnManager.is_counter_cabinet(data)
 
 func _interact() -> void:
+	if _interaction_table.x >= 0:
+		if _try_clean_table(_interaction_table):
+			return
+		_try_serve_table(_interaction_table)
+		return
 	if _nearest_interactable is Stove:
 		var anchor := _interactable_anchor(_nearest_interactable)
 		if CookingManager.is_stove_ready(anchor):
@@ -744,6 +838,10 @@ func _interact() -> void:
 			_open_stove_ui(anchor)
 	elif _nearest_interactable is StorageCabinet:
 		_open_cupboard_ui(_nearest_interactable)
+	elif _nearest_interactable is Wardrobe:
+		_open_custom_appearance_ui()
+	elif _nearest_is_counter_cabinet():
+		_open_counter_cabinet_ui()
 
 func _interactable_anchor(node: Node2D) -> Vector2i:
 	return node.get_meta("anchor", Vector2i(99999, 99999))
@@ -773,6 +871,23 @@ func _open_cupboard_ui(cabinet: StorageCabinet) -> void:
 	_prompt.visible = false
 	_cupboard_ui.open(cabinet.inventory, _player.playerInventory, cabinet.storage_type)
 
+func _open_counter_cabinet_ui() -> void:
+	var inventory := InnManager.get_counter_inventory()
+	if inventory == null:
+		return
+	_active_ui = _cupboard_ui
+	_set_player_frozen(true)
+	_prompt.visible = false
+	_cupboard_ui.open(inventory, _player.playerInventory, "Counter Cabinet")
+
+func _open_custom_appearance_ui() -> void:
+	if _custom_appearance_ui == null:
+		return
+	_active_ui = _custom_appearance_ui
+	_set_player_frozen(true)
+	_prompt.visible = false
+	_custom_appearance_ui.open(_player)
+
 func _on_ui_closed() -> void:
 	_active_ui = null
 	_set_player_frozen(false)
@@ -781,6 +896,7 @@ func _set_player_frozen(frozen: bool) -> void:
 	_player.set_physics_process(not frozen)
 	_player.set_process(not frozen)
 	_player.set_process_unhandled_input(not frozen)
+	_player.set_character_input_enabled(not frozen)
 	if frozen:
 		_player.velocity = Vector2.ZERO
 
@@ -988,9 +1104,13 @@ func _update_hover() -> void:
 			if data != null:
 				# 鼠标格 = 占地中心格，后角锚点由它反推
 				var anchor := InnManager.object_anchor_for_center(cell, data, _mirror_selected)
-				cells = data.footprint_cells_mirrored(anchor, _mirror_selected)
-				# 占地范围内已有任何物品时显示红色并禁止放置
-				valid = InnManager.can_place_object(anchor, data, [], _mirror_selected)
+				if InnManager.is_counter_cabinet(data):
+					cells = _counter_preview_cells(anchor, data, _mirror_selected)
+					valid = InnManager.can_place_counter(anchor, _mirror_selected)
+				else:
+					cells = data.footprint_cells_mirrored(anchor, _mirror_selected)
+					# 占地范围内已有任何物品时显示红色并禁止放置
+					valid = InnManager.can_place_object(anchor, data, [], _mirror_selected)
 				_update_ghost(anchor, data, valid, _mirror_selected)
 			else:
 				_hide_ghost()
@@ -1008,6 +1128,28 @@ func _update_ghost(anchor: Vector2i, data: PlaceableData, valid: bool, mirrored:
 	var ghost := _ensure_ghost(data)
 	if ghost == null:
 		return
+	var tint := Color(1, 1, 1, 0.55) if valid else Color(1, 0.45, 0.45, 0.6)
+
+	# 柜台组合：前后两个实体分别按自己的 4×1 / 1×4 占地摆放，合成完整预览
+	if InnManager.is_counter_cabinet(data):
+		var body_data := InnManager._counter_body_data()
+		if ghost.get_child_count() >= 2 and body_data != null:
+			var cabinet_node := ghost.get_child(0) as Node2D
+			var body_node := ghost.get_child(1) as Node2D
+			_apply_mirror_to_node(cabinet_node, data, mirrored)
+			_apply_mirror_to_node(body_node, body_data, mirrored)
+			var body_anchor := anchor + InnManager.counter_part_offset(mirrored)
+			var cabinet_bbox := _object_bbox_center(anchor, data, mirrored)
+			var body_bbox := _object_bbox_center(body_anchor, body_data, mirrored)
+			var cabinet_visual := _visual_position(cabinet_node, cabinet_bbox) + data.visualOffset
+			var body_visual := _visual_position(body_node, body_bbox) + body_data.visualOffset
+			cabinet_node.position = Vector2.ZERO
+			body_node.position = body_visual - cabinet_visual
+			ghost.position = cabinet_visual
+			ghost.modulate = tint
+			ghost.visible = true
+			return
+
 	var footprint := data.get_footprint_mirrored(mirrored)
 	var front_center := _cell_center(data.front_cell_mirrored(anchor, mirrored))
 	var bbox_center := Vector2(
@@ -1016,8 +1158,18 @@ func _update_ghost(anchor: Vector2i, data: PlaceableData, valid: bool, mirrored:
 	)
 	_apply_mirror_to_node(ghost, data, mirrored)
 	ghost.position = _visual_position(ghost, bbox_center) + data.visualOffset
-	ghost.modulate = Color(1, 1, 1, 0.55) if valid else Color(1, 0.45, 0.45, 0.6)
+	ghost.modulate = tint
 	ghost.visible = true
+
+func _counter_preview_cells(anchor: Vector2i, cabinet_data: PlaceableData, mirrored: bool = false) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var body_data := InnManager._counter_body_data()
+	var body_anchor := anchor + InnManager.counter_part_offset(mirrored)
+	cells.append_array(cabinet_data.footprint_cells_mirrored(anchor, mirrored))
+	if body_data != null:
+		cells.append_array(body_data.footprint_cells_mirrored(body_anchor, mirrored))
+	cells.append_array(InnManager.counter_corridor_cells(body_anchor, anchor))
+	return cells
 
 func _ensure_ghost(data: PlaceableData) -> Node2D:
 	if _ghost != null and _ghost_item_id == data.itemId:
@@ -1029,6 +1181,21 @@ func _ensure_ghost(data: PlaceableData) -> Node2D:
 	_ghost_item_id = data.itemId
 	if data.scene == null:
 		return null
+
+	if InnManager.is_counter_cabinet(data):
+		_ghost = Node2D.new()
+		_ghost.name = "PlaceGhost"
+		_ghost.z_index = 101
+		add_child(_ghost)
+		var cabinet_node: Node2D = data.scene.instantiate()
+		_ghost.add_child(cabinet_node)
+		var body_data := InnManager._counter_body_data()
+		if body_data != null and body_data.scene != null:
+			var body_node: Node2D = body_data.scene.instantiate()
+			_ghost.add_child(body_node)
+		_disable_collision(_ghost)
+		return _ghost
+
 	_ghost = data.scene.instantiate()
 	_ghost.name = "PlaceGhost"
 	_ghost.z_index = 101
@@ -1118,13 +1285,17 @@ func _is_mouse_over_ui() -> bool:
 func _cell_center(cell: Vector2i) -> Vector2:
 	return _ground_base.map_to_local(InnManager.diamond_to_map_cell(cell))
 
-# 笔刷锚点：地板固定 2×2 并对齐默认地板的 2 格网格；区域沿用 1/2/4 笔刷
+# 笔刷锚点：地板 1×1 以鼠标格为准；2×2 / 4×4 继续按默认地板起点对齐。
+# 区域使用以鼠标格为中心的 1/2/4 笔刷。
 func _brush_anchor(center: Vector2i) -> Vector2i:
 	if _mode == BuildUi.PlaceMode.FLOOR:
+		var size := _build_ui.get_brush_size()
+		if size <= 1:
+			return center
 		var origin := InnManager.DEFAULT_FLOOR_RECT.position
 		return origin + Vector2i(
-			floori(float(center.x - origin.x) / FLOOR_BRUSH_SIZE) * FLOOR_BRUSH_SIZE,
-			floori(float(center.y - origin.y) / FLOOR_BRUSH_SIZE) * FLOOR_BRUSH_SIZE
+			floori(float(center.x - origin.x) / size) * size,
+			floori(float(center.y - origin.y) / size) * size
 		)
 	if _mode == BuildUi.PlaceMode.ZONE:
 		var size := _build_ui.get_brush_size()
@@ -1132,9 +1303,9 @@ func _brush_anchor(center: Vector2i) -> Vector2i:
 		return center - Vector2i(offset, offset)
 	return center
 
-# 生成笔刷覆盖的格子：地板固定 2×2，区域 1×1 / 2×2 / 4×4
+# 生成笔刷覆盖的格子：地板 / 区域共用 1×1 / 2×2 / 4×4
 func _brush_cells(center: Vector2i) -> Array[Vector2i]:
-	var size := FLOOR_BRUSH_SIZE if _mode == BuildUi.PlaceMode.FLOOR else _build_ui.get_brush_size()
+	var size := _build_ui.get_brush_size()
 	var anchor := _brush_anchor(center)
 	var cells: Array[Vector2i] = []
 	for dx in range(size):
@@ -1146,31 +1317,54 @@ func _brush_cells(center: Vector2i) -> Array[Vector2i]:
 # 最底部对齐占地范围前角格的底顶点。
 # 素材在制作时已按地图网格对齐，因此这里使用精灵的可见像素范围（而非透明留白）。
 func _visual_position(node: Node2D, foot_center: Vector2) -> Vector2:
-	var sprite := _find_primary_sprite(node)
-	if sprite == null or sprite.texture == null:
+	var bounds := _node_visible_rect(node)
+	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
 		return foot_center
-	var visible := _sprite_visible_center_bottom(sprite)
-	# 前角格底顶点 = 格中心 + (0, 8)
-	return Vector2(foot_center.x - visible.x, foot_center.y + 8.0 - visible.y)
+	var center_x := bounds.position.x + bounds.size.x * 0.5
+	var bottom := bounds.position.y + bounds.size.y
+	return Vector2(foot_center.x - center_x, foot_center.y + 8.0 - bottom)
 
-# 返回精灵可见像素区域的「水平中心」和「最底部」在节点局部坐标中的位置
-func _sprite_visible_center_bottom(sprite: Sprite2D) -> Vector2:
+# 组合物品（柜台 Body/Cabinet）取所有可见 Sprite2D 的并集，
+# 这样多贴图物品也能按整体可见区域对齐到占地格。
+func _node_visible_rect(node: Node2D) -> Rect2:
+	var result := Rect2()
+	var has := false
+	for sprite in _collect_sprites(node):
+		if sprite.texture == null:
+			continue
+		if sprite.is_inside_tree() and not sprite.is_visible_in_tree():
+			continue
+		if not sprite.is_inside_tree() and not sprite.visible:
+			continue
+		var rect := _sprite_visible_rect(sprite)
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			continue
+		if not has:
+			result = rect
+			has = true
+		else:
+			result = result.merge(rect)
+	return result
+
+func _collect_sprites(node: Node) -> Array[Sprite2D]:
+	var result: Array[Sprite2D] = []
+	for child in node.get_children():
+		if child is Sprite2D:
+			result.append(child as Sprite2D)
+		result.append_array(_collect_sprites(child))
+	return result
+
+func _sprite_visible_rect(sprite: Sprite2D) -> Rect2:
 	var texture := sprite.texture
+	if texture == null:
+		return Rect2()
 	var size := texture.get_size()
-	var bounds := _sprite_visible_bounds(texture)
+	var used := _sprite_visible_bounds(texture)
 	var sprite_scale := sprite.scale.abs()
-
-	var local_left := bounds.position.x
-	var local_bottom := bounds.position.y + bounds.size.y
+	var origin := sprite.position + sprite.offset
 	if sprite.centered:
-		local_left -= size.x * 0.5
-		local_bottom -= size.y * 0.5
-	var center_x := local_left + bounds.size.x * 0.5
-
-	return Vector2(
-		sprite.position.x + sprite.offset.x + center_x * sprite_scale.x,
-		sprite.position.y + sprite.offset.y + local_bottom * sprite_scale.y
-	)
+		origin -= size * 0.5
+	return Rect2(origin + used.position * sprite_scale, used.size * sprite_scale)
 
 var _visible_bounds_cache: Dictionary = {}
 
@@ -1200,6 +1394,10 @@ func _sprite_visible_bounds(texture: Texture2D) -> Rect2:
 	return rect
 
 func _apply_mirror_to_node(node: Node2D, data: PlaceableData, mirrored: bool) -> void:
+	# 组合物品（柜台等）自己处理多个实体和镜像贴图
+	if node.has_method("apply_mirror"):
+		node.apply_mirror(mirrored)
+		return
 	var sprite := _find_primary_sprite(node)
 	if sprite == null:
 		return
@@ -1224,3 +1422,471 @@ func _world_to_cell(world_position: Vector2) -> Vector2i:
 func _mouse_cell() -> Vector2i:
 	var map_cell := _ground_base.local_to_map(_ground_base.to_local(get_global_mouse_position()))
 	return InnManager.map_cell_to_diamond(map_cell)
+
+# ==================== 餐饮循环 ====================
+func _load_diner_appearance() -> void:
+	_diner_base_appearance = load(DEFAULT_APPEARANCE_PATH) as CharacterAppearance
+	_diner_hairs = CharacterPartCatalog.get_parts(CharacterPartData.PartSlot.HAIR)
+	_diner_eyes = CharacterPartCatalog.get_parts(CharacterPartData.PartSlot.EYES)
+
+func _make_diner_profile(index: int) -> NpcProfile:
+	var profile := NpcProfile.new()
+	profile.kind = NpcProfile.Kind.DINER
+	profile.npc_id = StringName("diner_%d_%d" % [Time.get_ticks_msec(), index])
+	profile.display_name = "食客"
+	profile.persistent = false
+	if _diner_base_appearance != null:
+		var appearance := _diner_base_appearance.duplicate() as CharacterAppearance
+		if not _diner_hairs.is_empty():
+			appearance.hair = _diner_hairs[randi() % _diner_hairs.size()]
+		if not _diner_eyes.is_empty():
+			appearance.eyes = _diner_eyes[randi() % _diner_eyes.size()]
+		profile.appearance = appearance
+	return profile
+
+func _on_party_spawn_requested(table_key: String) -> void:
+	var info := DiningManager.get_table_by_key(table_key)
+	if info.is_empty():
+		return
+	var anchor: Vector2i = info["anchor"]
+	if is_edit_mode() or not BusinessManager.is_open:
+		DiningManager.abort_spawn(anchor)
+		return
+	var chairs: Array = info.get("chairs", [])
+	if chairs.size() < 2:
+		DiningManager.abort_spawn(anchor)
+		return
+	var party_size := DiningManager.get_party_size(info)
+
+	var spawn_position := _cell_center(SPAWN_CELL)
+	if _diner_spawn_point != null and _diner_spawn_point.is_configured():
+		spawn_position = _cell_center(_diner_spawn_point.spawn_cell)
+	var actors: Array = []
+	var profiles: Array = []
+	for i in range(party_size):
+		var actor: NpcActor = DINER_SCENE.instantiate()
+		var profile := _make_diner_profile(i)
+		profiles.append(profile)
+		actor.profile = profile
+		actor.host_actor = self
+		actor.visual_scale = Vector2.ONE
+		$Objects.add_child(actor)
+		# 食客完全按格子路径行动，关闭物理碰撞，避免被玩家/彼此卡在过道里。
+		actor.collision_layer = 0
+		actor.collision_mask = 0
+		actor.global_position = spawn_position + Vector2(-8.0 + float(i) * 16.0, 0.0)
+		actor.despawn_requested.connect(_on_diner_despawn_requested)
+
+		var chair_anchor: Vector2i = chairs[i]
+		var facing := _chair_sit_facing(anchor, chair_anchor, info)
+		var seat := _chair_seat_position(chair_anchor, facing)
+		var approach := _chair_approach_cell(anchor, chair_anchor, info)
+		if actor.brain != null and actor.brain.has_method("assign_dining"):
+			actor.brain.assign_dining(table_key, i, chair_anchor, seat, facing, approach)
+		actors.append(actor)
+
+	_party_actors[table_key] = actors
+	DiningManager.register_party(anchor, actors, profiles)
+
+# 玩家离开客栈再回来时，已经坐下/用餐中的桌子直接按原状态恢复食客。
+func _restore_persisted_parties() -> void:
+	if is_edit_mode():
+		return
+	for table_key in DiningManager.get_tables_needing_party():
+		var info := DiningManager.get_table_by_key(table_key)
+		if info.is_empty():
+			continue
+		var anchor: Vector2i = info["anchor"]
+		var chairs: Array = info.get("chairs", [])
+		if chairs.size() < 2:
+			continue
+		var party_size := DiningManager.get_party_size(info)
+		var stored_profiles: Array = info.get("party_profiles", [])
+		var actors: Array = []
+		for i in range(party_size):
+			var actor: NpcActor = DINER_SCENE.instantiate()
+			var profile: NpcProfile = null
+			if i < stored_profiles.size() and stored_profiles[i] is NpcProfile:
+				profile = stored_profiles[i]
+			if profile == null:
+				profile = _make_diner_profile(i)
+			actor.profile = profile
+			actor.host_actor = self
+			actor.visual_scale = Vector2.ONE
+			$Objects.add_child(actor)
+			actor.collision_layer = 0
+			actor.collision_mask = 0
+			actor.despawn_requested.connect(_on_diner_despawn_requested)
+
+			var chair_anchor: Vector2i = chairs[i]
+			var facing := _chair_sit_facing(anchor, chair_anchor, info)
+			var seat := _chair_seat_position(chair_anchor, facing)
+			var approach := _chair_approach_cell(anchor, chair_anchor, info)
+			actor.global_position = seat
+			if actor.brain != null and actor.brain.has_method("assign_dining"):
+				actor.brain.assign_dining(table_key, i, chair_anchor, seat, facing, approach, true)
+			actors.append(actor)
+		_party_actors[table_key] = actors
+		DiningManager.register_restored_party(anchor, actors)
+
+func _on_party_despawn_requested(table_key: String, immediate: bool) -> void:
+	var actors: Array = _party_actors.get(table_key, [])
+	for actor in actors:
+		if not is_instance_valid(actor):
+			continue
+		if immediate:
+			actor.queue_free()
+		elif actor.brain != null and actor.brain.has_method("request_leave"):
+			actor.brain.request_leave(false)
+	if immediate:
+		_party_actors.erase(table_key)
+
+func _on_diner_despawn_requested(actor: NpcActor) -> void:
+	var table_key := ""
+	if actor != null and actor.brain != null and actor.brain.has_method("get_dining_table_key"):
+		table_key = String(actor.brain.get_dining_table_key())
+	if not table_key.is_empty():
+		var actors: Array = _party_actors.get(table_key, [])
+		actors.erase(actor)
+		if actors.is_empty():
+			_party_actors.erase(table_key)
+		var info := DiningManager.get_table_by_key(table_key)
+		if not info.is_empty():
+			DiningManager.remove_party_member(info["anchor"], actor)
+	if is_instance_valid(actor):
+		actor.queue_free()
+
+func _chair_side(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dictionary) -> StringName:
+	var table_data: PlaceableData = info.get("data")
+	if table_data == null:
+		return &""
+	var chair_data := InnManager.get_placeable(int(InnManager.objects.get(chair_anchor, 0)))
+	if chair_data == null:
+		return &""
+	var chair_mirrored := InnManager.is_object_mirrored(chair_anchor)
+	return InnManager.chair_side_of(
+		table_anchor,
+		table_data,
+		chair_anchor,
+		chair_data.get_footprint_mirrored(chair_mirrored),
+		bool(info.get("mirrored", false))
+	)
+
+# 椅子在桌子哪条边 -> 角色面朝桌子中心的方向（等轴测斜方向）
+func _chair_sit_facing(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dictionary) -> StringName:
+	match _chair_side(table_anchor, chair_anchor, info):
+		&"top":
+			return &"sw"
+		&"bottom":
+			return &"ne"
+		&"left":
+			return &"se"
+		&"right":
+			return &"nw"
+	return &"sw"
+
+func _chair_seat_position(chair_anchor: Vector2i, _facing: StringName) -> Vector2:
+	var node := _object_nodes.get(chair_anchor) as Node2D
+	if node != null:
+		return node.global_position + Vector2(0, -6)
+	return _cell_center(chair_anchor) + Vector2(0, -4)
+
+func _chair_approach_cell(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dictionary) -> Vector2i:
+	var side := _chair_side(table_anchor, chair_anchor, info)
+	var chair_data := InnManager.get_placeable(int(InnManager.objects.get(chair_anchor, 0)))
+	var footprint := Vector2i.ONE
+	if chair_data != null:
+		footprint = chair_data.get_footprint_mirrored(InnManager.is_object_mirrored(chair_anchor))
+
+	var outward := Vector2i.ZERO
+	match side:
+		&"top":
+			outward = Vector2i(0, -1)
+		&"bottom":
+			outward = Vector2i(0, 1)
+		&"left":
+			outward = Vector2i(-1, 0)
+		&"right":
+			outward = Vector2i(1, 0)
+
+	var base := chair_anchor + Vector2i(floori((footprint.x - 1) / 2.0), floori((footprint.y - 1) / 2.0))
+	var walls: Dictionary = InnManager.get_all_walls()
+	var candidates: Array[Vector2i] = [
+		base + outward,
+		chair_anchor + outward,
+		chair_anchor + footprint - Vector2i.ONE + outward,
+		base + outward * 2,
+	]
+	for candidate in candidates:
+		if _is_diner_free(candidate, walls):
+			return candidate
+	return base + outward
+
+func _is_diner_free(cell: Vector2i, walls: Dictionary) -> bool:
+	return InnManager.has_floor(cell) and not walls.has(cell) and not InnManager.occupancy.has(cell)
+
+func _is_diner_walkable(cell: Vector2i, goal: Vector2i, walls: Dictionary) -> bool:
+	if not InnManager.has_floor(cell):
+		return false
+	if walls.has(cell):
+		return false
+	if cell != goal and InnManager.occupancy.has(cell):
+		return false
+	return true
+
+# 供 DinerBrain 使用的世界坐标 / 路径接口
+func cell_center(cell: Vector2i) -> Vector2:
+	return _cell_center(cell)
+
+func get_diner_spawn_cell() -> Vector2i:
+	if _diner_spawn_point != null and _diner_spawn_point.is_configured():
+		return _diner_spawn_point.spawn_cell
+	return SPAWN_CELL
+
+func find_diner_path(from_world: Vector2, to_cell: Vector2i) -> Array:
+	var start := _world_to_cell(from_world)
+	if start == to_cell:
+		return []
+	var walls: Dictionary = InnManager.get_all_walls()
+	var frontier: Array[Vector2i] = [start]
+	var came_from: Dictionary = {start: start}
+	var visited: Dictionary = {start: true}
+	var head := 0
+	while head < frontier.size():
+		var current: Vector2i = frontier[head]
+		head += 1
+		if current == to_cell:
+			break
+		for direction in InnManager.ALL_DIRS:
+			var next: Vector2i = current + direction
+			if visited.has(next):
+				continue
+			if not _is_diner_walkable(next, to_cell, walls):
+				continue
+			visited[next] = true
+			came_from[next] = current
+			frontier.append(next)
+	if not visited.has(to_cell):
+		return []
+
+	var path: Array = []
+	var cursor := to_cell
+	var guard := 0
+	while cursor != start and guard < 20000:
+		path.push_front(cursor)
+		cursor = came_from.get(cursor, start)
+		guard += 1
+	return path
+
+# ==================== 点菜单 / 上菜 / 清理 ====================
+func _on_order_card_pressed(order: Dictionary) -> void:
+	if not _is_near_counter():
+		_flash_dining("需要靠近柜台才能取菜")
+		return
+	if _held_dishes.size() >= MAX_HELD_DISHES:
+		_flash_dining("手上最多只能拿 2 道菜")
+		return
+	var dish: DishData = order.get("dish")
+	if dish == null:
+		return
+	if not DiningManager.take_dish_from_counter(dish):
+		_flash_dining("柜台柜子里没有 %s" % dish.itemName)
+		return
+	_held_dishes.append(dish)
+	_update_dining_ui()
+	_flash_dining("取菜：%s" % dish.itemName)
+
+func _is_near_counter() -> bool:
+	if _player == null:
+		return false
+	var anchor := InnManager.get_counter_anchor()
+	if anchor.x < 0:
+		return false
+	var node := _object_nodes.get(anchor) as Node2D
+	if node == null:
+		return false
+	var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+	if data != null:
+		var mirrored := InnManager.is_object_mirrored(anchor)
+		for cell in data.footprint_cells_mirrored(anchor, mirrored):
+			if _player.global_position.distance_to(_cell_center(cell)) <= INTERACT_RANGE:
+				return true
+	return _player.global_position.distance_to(node.global_position) <= INTERACT_RANGE
+
+func _find_nearest_table_in_range() -> Vector2i:
+	var best := INTERACT_RANGE
+	var best_anchor := Vector2i(-1, -1)
+	for info in DiningManager.get_tables():
+		var anchor: Vector2i = info["anchor"]
+		var data: PlaceableData = info.get("data")
+		if data == null:
+			continue
+		var mirrored := bool(info.get("mirrored", false))
+		for cell in data.footprint_cells_mirrored(anchor, mirrored):
+			var distance := _player.global_position.distance_to(_cell_center(cell))
+			if distance < best:
+				best = distance
+				best_anchor = anchor
+	return best_anchor
+
+func _table_prompt_text(anchor: Vector2i) -> String:
+	var state := DiningManager.get_state(anchor)
+	if state == DiningManager.TableState.DIRTY:
+		return "按空格用抹布清理桌面" if _is_rag_selected() else "脏桌需要在快捷栏选中抹布"
+	var info := DiningManager.get_table_by_anchor(anchor)
+	var outstanding := 0
+	for order in info.get("orders", []):
+		if not bool(order.get("served", false)):
+			outstanding += 1
+	if state == DiningManager.TableState.IN_USE and outstanding > 0:
+		return "先去柜台取菜" if _held_dishes.is_empty() else "按空格上菜"
+	if state == DiningManager.TableState.EATING:
+		return "食客用餐中..."
+	return "餐桌"
+
+func _try_clean_table(anchor: Vector2i) -> bool:
+	if DiningManager.get_state(anchor) != DiningManager.TableState.DIRTY:
+		return false
+	if not _is_rag_selected():
+		_flash_dining("需要在快捷栏选中抹布才能清理桌面")
+		return true
+	if DiningManager.clean_table(anchor):
+		_refresh_table_visual(anchor)
+		_update_dining_ui()
+		_flash_dining("桌面已清理")
+	return true
+
+func _is_rag_selected() -> bool:
+	if _player == null:
+		return false
+	var item := _player.get_selected_hotbar_item()
+	return item is ToolData and (item as ToolData).toolType == ToolData.ToolType.RAG
+
+func _try_serve_table(anchor: Vector2i) -> bool:
+	if DiningManager.get_state(anchor) != DiningManager.TableState.IN_USE:
+		return false
+	if _held_dishes.is_empty():
+		_flash_dining("先去柜台取菜")
+		return true
+	var results := DiningManager.serve_dishes(anchor, _held_dishes)
+	if results.is_empty():
+		_flash_dining("手上的菜和这张桌子的点单不符")
+		return true
+	for result in results:
+		var dish: DishData = result.get("dish")
+		if dish == null:
+			continue
+		for i in range(_held_dishes.size()):
+			if _held_dishes[i] != null and _held_dishes[i].itemId == dish.itemId:
+				_held_dishes.remove_at(i)
+				break
+	_refresh_table_visual(anchor)
+	_update_dining_ui()
+	_flash_dining("上菜成功")
+	return true
+
+func _player_has_rag() -> bool:
+	if _player == null or _player.playerInventory == null:
+		return false
+	var rag := load(RAG_PATH) as ToolData
+	if rag == null:
+		return false
+	for slot in _player.playerInventory.slots:
+		if slot != null and not slot.isEmpty() and slot.item != null and slot.item.itemId == rag.itemId:
+			return true
+	return false
+
+func _ensure_player_rag() -> void:
+	if _player == null or _player.playerInventory == null:
+		return
+	if _player_has_rag():
+		return
+	var rag := load(RAG_PATH) as ToolData
+	if rag != null:
+		_player.playerInventory.addItem(rag, 1)
+
+# ==================== 桌面试觉 / UI 刷新 ====================
+func _refresh_dining_visuals() -> void:
+	for info in DiningManager.get_tables():
+		_refresh_table_visual(info["anchor"])
+
+func _refresh_table_visual_by_key(table_key: String) -> void:
+	var info := DiningManager.get_table_by_key(table_key)
+	if info.is_empty():
+		return
+	_refresh_table_visual(info["anchor"])
+
+func _refresh_table_visual(anchor: Vector2i) -> void:
+	var info := DiningManager.get_table_by_anchor(anchor)
+	if info.is_empty():
+		return
+	var node := _object_nodes.get(anchor) as DiningTable
+	if node == null:
+		return
+	node.clear_dishes()
+	var state := int(info.get("state", DiningManager.TableState.FREE))
+	var dirty_bowls := bool(info.get("dirty_bowls", true))
+	var orders: Array = info.get("orders", [])
+	var outstanding: Array = []
+	for i in range(orders.size()):
+		var order: Dictionary = orders[i]
+		var dish: DishData = order.get("dish")
+		if not bool(order.get("served", false)):
+			if dish != null:
+				outstanding.append(order)
+			node.show_dish(i, null)
+		elif state == DiningManager.TableState.DIRTY and dirty_bowls:
+			node.show_dirty(i, dish.dirtyBowlTexture if dish != null else null)
+		else:
+			node.show_dish(i, dish.realTexture if dish != null else null)
+	node.show_order_bubble(outstanding, String(info.get("temp_id", "")))
+
+func _update_dining_ui() -> void:
+	if _dining_ui == null:
+		return
+	var active := BusinessManager.is_open and not is_edit_mode()
+	_dining_ui.set_active(active)
+	_dining_ui.set_orders(DiningManager.get_outstanding_orders())
+	_dining_ui.set_near_counter(_is_near_counter())
+	if _player != null:
+		_player.set_held_dishes(_held_dishes)
+
+func _update_dining_proximity() -> void:
+	if _dining_ui == null:
+		return
+	var near := _is_near_counter()
+	if near != _near_counter:
+		_near_counter = near
+		_dining_ui.set_near_counter(near)
+
+func _flash_dining(text: String) -> void:
+	if _dining_ui != null:
+		_dining_ui.flash(text)
+
+func _on_dining_tables_changed() -> void:
+	_refresh_dining_visuals()
+	_update_dining_ui()
+
+func _on_table_state_changed(table_key: String, _state: int) -> void:
+	_refresh_table_visual_by_key(table_key)
+	_update_dining_ui()
+
+func _on_table_order_changed(table_key: String) -> void:
+	_refresh_table_visual_by_key(table_key)
+	_update_dining_ui()
+
+func _on_orders_changed() -> void:
+	_update_dining_ui()
+
+func _on_business_state_changed(is_open: bool) -> void:
+	if _dining_ui != null:
+		_dining_ui.set_active(is_open and not is_edit_mode())
+	if is_open:
+		_ensure_player_rag()
+		DiningManager.refresh_tables()
+		_refresh_dining_visuals()
+	else:
+		# 食客由 DiningManager 的 party_despawn_requested(false) 驱动走出客栈，
+		# 这里不立即删除，避免客人原地消失。
+		_refresh_dining_visuals()
+	_update_dining_ui()

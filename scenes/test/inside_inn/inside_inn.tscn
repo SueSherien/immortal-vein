@@ -7,11 +7,14 @@
 [ext_resource type="PackedScene" uid="uid://x2smih5vca81" path="res://ui/game/main_ui.tscn" id="5_ui"]
 [ext_resource type="PackedScene" uid="uid://bcga5q86jitjr" path="res://ui/objects/build_ui.tscn" id="6_build"]
 [ext_resource type="Script" uid="uid://di8icli6qbdpc" path="res://addons/war3tilemaplayer/node.gd" id="7_war3"]
-[ext_resource type="TileSet" uid="uid://bv2hbcv6ngn6j" path="res://tilesets/custom_tilesets.tres" id="8_ground"]
+[ext_resource type="TileSet" uid="uid://bv2hbcv6ngn6j" path="res://themes/custom_tilesets.tres" id="8_ground"]
 [ext_resource type="PackedScene" uid="uid://bchjg8aw88i8v" path="res://ui/objects/stove_ui.tscn" id="10_stove_ui"]
 [ext_resource type="PackedScene" path="res://ui/objects/cupboard_ui.tscn" id="11_cupboard_ui"]
-[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://ui/game/game_ui_theme.tres" id="12_theme"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="12_theme"]
+[ext_resource type="PackedScene" uid="uid://dslfnv4behhxj" path="res://ui/objects/custom_appearance.tscn" id="13_custom_appearance"]
 [ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="13_font"]
+[ext_resource type="PackedScene" path="res://ui/game/order_ui.tscn" id="14_order_ui"]
+[ext_resource type="Script" uid="uid://b0o0mvk7wrwhn" path="res://scenes/characters/npc/diner_spawn_point.gd" id="15_diner_spawn"]
 
 [node name="InsideInn" type="Node2D" unique_id=802952690]
 y_sort_enabled = true
@@ -136,6 +139,8 @@ layer = 3
 
 [node name="CupboardUi" parent="UILayer" unique_id=1444102690 instance=ExtResource("11_cupboard_ui")]
 
+[node name="CustomAppearance" parent="UILayer" unique_id=711009395 instance=ExtResource("13_custom_appearance")]
+
 [node name="PromptLayer" type="CanvasLayer" parent="." unique_id=320048244]
 
 [node name="Prompt" type="PanelContainer" parent="PromptLayer" unique_id=588175566]
@@ -166,3 +171,12 @@ theme_override_font_sizes/font_size = 14
 text = "按空格交互"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="DiningCanvas" type="CanvasLayer" parent="." unique_id=1969605344]
+
+[node name="OrderUI" parent="DiningCanvas" unique_id=1915924185 instance=ExtResource("14_order_ui")]
+
+[node name="DinerSpawnPoint" type="Marker2D" parent="." unique_id=821812474]
+position = Vector2(96, 48)
+script = ExtResource("15_diner_spawn")
+spawn_cell = Vector2i(6, 0)

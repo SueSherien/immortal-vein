@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://b6evrrr83wkmw"]
+
+[ext_resource type="Script" uid="uid://vogm3xj022k2" path="res://ui/objects/order_dialog.gd" id="1_script"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="1_yyisi"]
+[ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="2_font"]
+[ext_resource type="Texture2D" uid="uid://djjvincm6t563" path="res://assets/ui/game_ui_usual.png" id="2_tex"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_h7lvk"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bvlfy"]
+atlas = ExtResource("2_tex")
+region = Rect2(149, 0, 19, 21)
+
+[node name="OrderDialog" type="Control" unique_id=1280332051]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+theme = ExtResource("1_yyisi")
+script = ExtResource("1_script")
+
+[node name="Bubble" type="PanelContainer" parent="." unique_id=1186752219]
+layout_mode = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_h7lvk")
+
+[node name="NinePatchRect" type="NinePatchRect" parent="Bubble" unique_id=158434990]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bvlfy")
+patch_margin_left = 10
+patch_margin_top = 2
+patch_margin_right = 2
+patch_margin_bottom = 6
+axis_stretch_horizontal = 1
+
+[node name="MarginContainer" type="MarginContainer" parent="Bubble" unique_id=1062365904]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 6
+
+[node name="Content" type="HBoxContainer" parent="Bubble/MarginContainer" unique_id=523875604]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="TableLabel" type="Label" parent="Bubble/MarginContainer/Content" unique_id=970290191]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 16
+vertical_alignment = 1
+
+[node name="DishGrid" type="GridContainer" parent="Bubble/MarginContainer/Content" unique_id=609849897]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 1
+theme_override_constants/v_separation = 1
+columns = 4

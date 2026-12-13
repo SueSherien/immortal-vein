@@ -346,6 +346,37 @@ func get_terrain_base(layer_name: String) -> TileMapLayer:
 			return sub
 	return null
 
+# ==================== 对 WorldGridManager 的公开接口 ====================
+# 世界地图的坐标/地形逻辑只保留这一份；WorldGridManager 直接调用这里，
+# 避免复制一套可能与种植逻辑产生偏差的实现。
+func get_reference_layer() -> TileMapLayer:
+	return referenceLayer
+
+func get_plantable_layers() -> Array:
+	return plantableLayers.duplicate()
+
+func get_terrain_layer_names() -> Array[String]:
+	var names: Array[String] = []
+	for layer in plantableLayers:
+		if is_instance_valid(layer):
+			names.append(String(layer.name))
+	return names
+
+func get_tile_half_size() -> Vector2:
+	return _tile_half()
+
+# 顶点在某地形层上是否具有指定 terrain id（世界格四角之一）
+func has_terrain_at_vertex(layer_name: String, vertex: Vector2i, terrain_id: int) -> bool:
+	return _vertex_has_terrain(layer_name, vertex, terrain_id)
+
+# 修改顶点在某地形层上的 terrain id；-1 表示清除
+func set_terrain_at_vertex(layer_name: String, vertex: Vector2i, terrain_id: int) -> bool:
+	return _set_vertex_terrain(layer_name, vertex, terrain_id)
+
+# 逻辑格中心（= 该格上角点）在参考层局部坐标中的位置
+func get_logical_cell_local(cell: Vector2i) -> Vector2:
+	return logical_cell_to_local(cell)
+
 func _get_layer_arrays(layer_name: String) -> Array:
 	var layer := get_terrain_layer(layer_name)
 	var result: Array = []

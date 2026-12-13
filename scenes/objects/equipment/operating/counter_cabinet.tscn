@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="1_tex"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cabinet"]
+atlas = ExtResource("1_tex")
+region = Rect2(112, 112, 80, 128)
+
+[node name="CounterCabinet" type="StaticBody2D"]
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture = SubResource("AtlasTexture_cabinet")
+offset = Vector2(0, -20)
+
+[node name="CabinetAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -8)

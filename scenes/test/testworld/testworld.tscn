@@ -1,14 +1,14 @@
 [gd_scene format=4 uid="uid://bp6jnhfnibsav"]
 
 [ext_resource type="Script" uid="uid://di8icli6qbdpc" path="res://addons/war3tilemaplayer/node.gd" id="1_s3kn1"]
-[ext_resource type="TileSet" uid="uid://bv2hbcv6ngn6j" path="res://tilesets/custom_tilesets.tres" id="2_phtng"]
-[ext_resource type="TileSet" uid="uid://bofdj3yfnf0ug" path="res://tilesets/original_tileset.tres" id="2_u4oaw"]
+[ext_resource type="TileSet" uid="uid://bv2hbcv6ngn6j" path="res://themes/custom_tilesets.tres" id="2_phtng"]
+[ext_resource type="TileSet" uid="uid://bofdj3yfnf0ug" path="res://themes/original_tileset.tres" id="2_u4oaw"]
 [ext_resource type="PackedScene" uid="uid://bsxn7cy2xyh0n" path="res://scenes/characters/player/player.tscn" id="3_s3kn1"]
 [ext_resource type="PackedScene" uid="uid://x2smih5vca81" path="res://ui/game/main_ui.tscn" id="4_u4oaw"]
 [ext_resource type="Texture2D" uid="uid://ch8hhxnrkccrf" path="res://assets/buildings/house.png" id="8_u4oaw"]
 [ext_resource type="Script" uid="uid://ck3chgl73lg02" path="res://scenes/test/testworld/testworld.gd" id="9_world"]
-[ext_resource type="PackedScene" path="res://scenes/objects/tool_shed/tool_shed.tscn" id="10_shed"]
 [ext_resource type="PackedScene" path="res://scenes/objects/inn_portal/inn_portal.tscn" id="11_portal"]
+[ext_resource type="Script" uid="uid://b0o0mvk7wrwhn" path="res://scenes/characters/npc/diner_spawn_point.gd" id="12_diner_spawn"]
 
 [node name="TestWorld" type="Node2D" unique_id=417602085]
 y_sort_enabled = true
@@ -135,8 +135,9 @@ y_sort_enabled = true
 position = Vector2(511, 200)
 texture = ExtResource("8_u4oaw")
 
-[node name="ToolShed" parent="Node2D" unique_id=433873100 instance=ExtResource("10_shed")]
-position = Vector2(780, 260)
-
 [node name="InnPortal" parent="Node2D" unique_id=1252387989 instance=ExtResource("11_portal")]
 position = Vector2(511, 446)
+
+[node name="DinerSpawnPoint" type="Marker2D" parent="Node2D" unique_id=360426042]
+position = Vector2(511, 520)
+script = ExtResource("12_diner_spawn")

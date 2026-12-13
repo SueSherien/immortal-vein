@@ -22,12 +22,13 @@ func setup(p_player: Node, p_scene_id: String) -> void:
 	player = p_player
 	scene_id = p_scene_id
 	if is_inside_tree():
-		_refresh()
+		# Player 的 _ready 期间父节点可能正在添加子节点，延迟一帧再创建掉落物
+		call_deferred("_refresh")
 
 func _ready() -> void:
 	GroundItemManager.drops_changed.connect(_refresh)
 	if not scene_id.is_empty():
-		_refresh()
+		call_deferred("_refresh")
 
 func _exit_tree() -> void:
 	for node in _nodes.values():

@@ -104,54 +104,60 @@ func canAddItem(item: ItemData, count: int = 1, slotLimit: int = DEFAULT_SLOT_CO
 		return false
 
 	ensureSlotCount(slotLimit)
-
-	var remaining = count
+	var limit := mini(slots.size(), maxi(0, slotLimit))
+	var max_stack := maxi(1, item.maxStack)
+	var remaining := count
 
 	# 1. 先计算已有同类物品可堆叠的空间
-	for i in range(slots.size()):
+	for i in range(limit):
 		if remaining <= 0:
 			break
-		var s = slots[i]
-		if s and s.item and s.item.itemId == item.itemId and s.count < s.item.maxStack:
-			remaining -= mini(remaining, s.item.maxStack - s.count)
+		var s := slots[i]
+		if s and s.item and s.item.itemId == item.itemId:
+			remaining -= mini(remaining, maxi(0, max_stack - s.count))
 
-	# 2. 再计算空位
-	for i in range(slots.size()):
+	# 2. 再计算空位容量，每个空格最多放 maxStack 个
+	for i in range(limit):
 		if remaining <= 0:
 			break
-		var s = slots[i]
+		var s := slots[i]
 		if s and s.isEmpty():
-			remaining = 0
+			remaining -= mini(remaining, max_stack)
 
 	return remaining <= 0
 
 func addItem(item: ItemData, count: int = 1, slotLimit: int = DEFAULT_SLOT_COUNT) -> bool:
 	if item == null or count <= 0:
 		return false
+	# 原子添加：不能全部放下就不改动背包，避免地面掉落被部分拾取后重复
+	if not canAddItem(item, count, slotLimit):
+		return false
 
-	ensureSlotCount(slotLimit)
-
-	var remaining = count
+	var limit := mini(slots.size(), maxi(0, slotLimit))
+	var max_stack := maxi(1, item.maxStack)
+	var remaining := count
 
 	# 1. 优先堆叠到已有同类物品
-	for i in range(slots.size()):
+	for i in range(limit):
 		if remaining <= 0:
 			break
-		var s = slots[i]
-		if s and s.item and s.item.itemId == item.itemId and s.count < s.item.maxStack:
-			var add = min(remaining, s.item.maxStack - s.count)
-			s.count += add
+		var s := slots[i]
+		if s and s.item and s.item.itemId == item.itemId:
+			var add := mini(remaining, maxi(0, max_stack - s.count))
+			if add > 0:
+				s.count += add
+				remaining -= add
+
+	# 2. 再找空位，按 maxStack 分格放入
+	for i in range(limit):
+		if remaining <= 0:
+			break
+		var s := slots[i]
+		if s and s.isEmpty():
+			var add := mini(remaining, max_stack)
+			s.item = item
+			s.count = add
 			remaining -= add
 
-	# 2. 再找空位
-	for i in range(slots.size()):
-		if remaining <= 0:
-			break
-		var s = slots[i]
-		if s and s.isEmpty():
-			s.item = item
-			s.count = remaining
-			remaining = 0
-
 	inventoryUpdated.emit()
-	return remaining <= 0
+	return true

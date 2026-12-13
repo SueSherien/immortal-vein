@@ -1,9 +1,9 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/objects/tool_shed/tool_shed.gd" id="1_shed"]
-[ext_resource type="Texture2D" path="res://assets/objects/tool_shed.png" id="2_tex"]
-[ext_resource type="Theme" path="res://ui/game/game_ui_theme.tres" id="3_theme"]
-[ext_resource type="FontFile" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="4_font"]
+[ext_resource type="Script" uid="uid://5wbpikmkxldn" path="res://scenes/objects/tool_shed/tool_shed.gd" id="1_shed"]
+[ext_resource type="Texture2D" uid="uid://vqvvw8w6lnyx" path="res://assets/objects/tool_shed.png" id="2_tex"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="3_theme"]
+[ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="4_font"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(64, 24)

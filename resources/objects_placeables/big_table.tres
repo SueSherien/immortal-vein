@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="PlaceableData" format=3 uid="uid://dnptaqyhjgr5c"]
+
+[ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_cmshn"]
+[ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
+[ext_resource type="PackedScene" uid="uid://b7hm2fu1bdjg2" path="res://scenes/objects/equipment/operating/big_table.tscn" id="3_scene"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rapsv"]
+atlas = ExtResource("1_cmshn")
+region = Rect2(0, 0, 96, 80)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fnsol"]
+atlas = ExtResource("1_cmshn")
+region = Rect2(0, 0, 96, 80)
+
+[resource]
+script = ExtResource("1_data")
+scene = ExtResource("3_scene")
+category = 1
+requiredZone = 2
+role = 1
+footprint = Vector2i(3, 3)
+mirroredTexture = SubResource("AtlasTexture_fnsol")
+tableCapacity = 4
+mirrorable = true
+itemId = 108
+itemName = "大桌子"
+itemTexture = SubResource("AtlasTexture_rapsv")

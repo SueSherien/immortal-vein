@@ -1,16 +1,26 @@
-[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://dur4o6k8rcjw6"]
+[gd_resource type="Resource" script_class="DishData" format=3 uid="uid://dur4o6k8rcjw6"]
 
 [ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_0qyne"]
-[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://resources/food_material/item_data.gd" id="2_bdu80"]
+[ext_resource type="Texture2D" uid="uid://c3igg6tphh67n" path="res://assets/items/item_instance_dish.png" id="1_c448t"]
+[ext_resource type="Script" uid="uid://dovgje6uvrboc" path="res://resources/dishes/dish_data.gd" id="2_bdu80"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_spaw2"]
+atlas = ExtResource("1_c448t")
+region = Rect2(20, 0, 20, 20)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_mmaag"]
 atlas = ExtResource("1_0qyne")
 region = Rect2(64, 0, 32, 32)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_h0v85"]
+atlas = ExtResource("1_c448t")
+region = Rect2(0, 0, 20, 20)
+
 [resource]
 script = ExtResource("2_bdu80")
+realTexture = SubResource("AtlasTexture_h0v85")
+dirtyBowlTexture = SubResource("AtlasTexture_spaw2")
 itemId = 10
 itemName = "新法红烧肉"
 itemTexture = SubResource("AtlasTexture_mmaag")
 kind = 1
-metadata/_custom_type_script = "uid://cbffgljbv870t"

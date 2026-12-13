@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://cwri8wlmdbv61"]
 
-[ext_resource type="Script" uid="uid://bpsjwtvhvmbgl" path="res://ui/menu/MainMenu.gd" id="1_4gkdq"]
+[ext_resource type="Script" path="res://ui/menu/MainMenu.gd" id="1_4gkdq"]
 [ext_resource type="Texture2D" uid="uid://b30wtod0s50rl" path="res://assets/pictures/Steam 2026_5_29 20_08_45.png" id="2_yc8k7"]
-[ext_resource type="Theme" uid="uid://befijfhilgatf" path="res://ui/menu/main_menu_ui_theme.tres" id="3_4aijq"]
-[ext_resource type="PackedScene" uid="uid://ylvhunbm6vf7" path="res://ui/settings/SettingsPanel.tscn" id="4_8gmgf"]
+[ext_resource type="Theme" uid="uid://befijfhilgatf" path="res://themes/main_menu_ui_theme.tres" id="3_4aijq"]
+[ext_resource type="PackedScene" uid="uid://ylvhunbm6vf7" path="res://ui/settings/settings_panel.tscn" id="4_8gmgf"]
 
 [node name="MainMenu" type="Control" unique_id=203565627]
 layout_mode = 3

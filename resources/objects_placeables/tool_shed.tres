@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PlaceableData" format=3]
+
+[ext_resource type="Script" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://assets/objects/tool_shed.png" id="2_tex"]
+[ext_resource type="PackedScene" path="res://scenes/objects/tool_shed/tool_shed.tscn" id="3_scene"]
+
+[resource]
+script = ExtResource("1_data")
+scene = ExtResource("3_scene")
+category = 3
+role = 0
+footprint = Vector2i(3, 2)
+itemId = 110
+itemName = "工具棚"
+itemTexture = ExtResource("2_tex")

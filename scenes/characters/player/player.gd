@@ -9,12 +9,16 @@ extends CharacterBody2D
 
 @export var playerInventory: Inventory
 
-@onready var _bodySprite: AnimatedSprite2D = $Skeleton/Body
-@onready var _headSprite: AnimatedSprite2D = $Skeleton/Head
-@onready var _eyesSprite: AnimatedSprite2D = $Skeleton/Eyes
-@onready var _hairSprite: AnimatedSprite2D = $Skeleton/Hair
+@onready var _characterVisual: CharacterVisual = $CharacterVisual
+@onready var _motor: CharacterMotor = $CharacterMotor
+@onready var _state_machine: CharacterStateMachine = $CharacterStateMachine
+@onready var _input_source: PlayerInputSource = $PlayerInputSource
+@onready var _held_dish_0: Sprite2D = get_node_or_null("CharacterVisual/HeldDish0") as Sprite2D
+@onready var _held_dish_1: Sprite2D = get_node_or_null("CharacterVisual/HeldDish1") as Sprite2D
 
-var _sprites: Array[AnimatedSprite2D]
+# 本局运行时外观；切换场景后重建 Player 时继续沿用。
+# 后续接入存档时可替换为 PlayerProfile。
+static var _runtime_appearance: CharacterAppearance = null
 
 var isBagOpen: bool = false
 var _drop_layer: Node = null
@@ -35,14 +39,6 @@ var _lastRangePlayerGrid: Vector2i = Vector2i(99999, 99999)
 var _isPlanting: bool = false
 var _lastPlantedVertex: Vector2i = Vector2i(99999, 99999)
 
-var speed: int = 150
-var moveDirection: Vector2 = Vector2.ZERO
-
-var _currentAnimation: String = ""
-var _facingSuffix: String = "s"
-const DIRECTION_SUFFIXES: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
-const EYES_SUPPORTED_SUFFIXES: Array[String] = ["s", "sw", "w", "e", "se"]
-
 # ==================== 初始化 ====================
 func _ready():
 	farmManager = FarmManager
@@ -51,8 +47,24 @@ func _ready():
 	if not farmManager.cropHarvested.is_connected(_onFarmChanged):
 		farmManager.cropHarvested.connect(_onFarmChanged)
 	call_deferred("_deferredSetup")
-	_sprites = [_bodySprite, _headSprite, _eyesSprite, _hairSprite]
-	_playAnimation("idle_s")
+	_input_source.bag_toggled.connect(_on_bag_toggled)
+	_input_source.primary_pressed.connect(_on_primary_pressed)
+	_input_source.primary_released.connect(_on_primary_released)
+	_input_source.mouse_moved.connect(_on_mouse_moved)
+	_input_source.hotbar_key.connect(_on_hotbar_key)
+	_input_source.skip_steps.connect(_on_skip_steps)
+	_input_source.skip_day.connect(_on_skip_day)
+
+	if _runtime_appearance != null and _characterVisual != null:
+		_characterVisual.apply_appearance(_runtime_appearance)
+
+	_motor.setup(self)
+	var context := CharacterContext.new()
+	context.actor = self
+	context.body = self
+	context.motor = _motor
+	context.visual = _characterVisual
+	_state_machine.setup(context)
 
 	if not playerInventory:
 		playerInventory = Inventory.new()
@@ -74,38 +86,34 @@ func _ready():
 
 	_setup_ground_drop_layer()
 
-func _playAnimation(animationName: String) -> void:
-	if animationName == _currentAnimation:
+# 供角色创建/自定义外观界面调用
+func apply_character_appearance(value: CharacterAppearance) -> void:
+	if value == null:
 		return
-	_currentAnimation = animationName
+	_runtime_appearance = value
+	if _characterVisual != null:
+		_characterVisual.apply_appearance(value)
 
-	var suffix := animationName.get_slice("_", 1)
+func get_character_appearance() -> CharacterAppearance:
+	return _characterVisual.appearance if _characterVisual != null else null
 
-	for sprite in _sprites:
-		if sprite == _eyesSprite:
-			if suffix in EYES_SUPPORTED_SUFFIXES:
-				sprite.visible = true
-				if sprite.sprite_frames and sprite.sprite_frames.has_animation(animationName):
-					sprite.play(animationName)
-			else:
-				sprite.visible = false
-			continue
+# 手上拿着的菜：直接显示在角色身上，同时切换 holding_walk 动画。
+func set_held_dishes(dishes: Array) -> void:
+	_set_held_dish_sprite(_held_dish_0, dishes, 0)
+	_set_held_dish_sprite(_held_dish_1, dishes, 1)
+	if _characterVisual != null:
+		_characterVisual.set_holding(not dishes.is_empty())
 
-		if sprite.sprite_frames and sprite.sprite_frames.has_animation(animationName):
-			sprite.play(animationName)
-
-func _directionToSuffix(direction: Vector2) -> String:
-	var angle := rad_to_deg(direction.angle())
-	var index := int(round(angle / 45.0))
-	index = posmod(index, 8)
-	return DIRECTION_SUFFIXES[index]
-
-func _updateMoveAnimation() -> void:
-	if moveDirection.length() > 0.01:
-		_facingSuffix = _directionToSuffix(moveDirection.normalized())
-		_playAnimation("walk_" + _facingSuffix)
+func _set_held_dish_sprite(sprite: Sprite2D, dishes: Array, index: int) -> void:
+	if sprite == null:
+		return
+	if index < dishes.size() and dishes[index] is DishData:
+		var dish := dishes[index] as DishData
+		sprite.texture = dish.realTexture if dish.realTexture != null else dish.itemTexture
+		sprite.visible = sprite.texture != null
 	else:
-		_playAnimation("idle_" + _facingSuffix)
+		sprite.texture = null
+		sprite.visible = false
 
 func _deferredSetup():
 	await get_tree().process_frame
@@ -154,41 +162,50 @@ func _align_highlight_layer(layer: TileMapLayer) -> void:
 	var current := layer.to_global(layer.map_to_local(Vector2i.ZERO))
 	layer.global_position += desired - current
 
-# ==================== 输入处理 ====================
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_bag"):
-		_toggleBag()
+# ==================== 输入信号 ====================
+func set_character_input_enabled(enabled: bool) -> void:
+	if _input_source != null:
+		_input_source.set_process_input(enabled)
+		_input_source.set_process_unhandled_input(enabled)
 
-	# 背包打开时，鼠标/数字键交给背包 UI，避免点击被误判为种植
+func _on_bag_toggled() -> void:
+	_toggleBag()
+
+func _on_primary_pressed() -> void:
 	if isBagOpen:
 		return
+	if isToolSelected:
+		_tryUseToolAtMouse()
+	else:
+		_isPlanting = true
+		_lastPlantedVertex = Vector2i(99999, 99999)
+		_tryPlantAtMouse()
 
-	# 左键按下：使用工具或开始种植
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			if isToolSelected:
-				_tryUseToolAtMouse()
-			else:
-				_isPlanting = true
-				_lastPlantedVertex = Vector2i(99999, 99999)
-				_tryPlantAtMouse()
-		else:
-			_isPlanting = false
-			_lastPlantedVertex = Vector2i(99999, 99999)
+func _on_primary_released() -> void:
+	_isPlanting = false
+	_lastPlantedVertex = Vector2i(99999, 99999)
 
-	# 鼠标移动：按住左键 + 选中种子 → 连续种植
-	if event is InputEventMouseMotion:
-		if _isPlanting and isSeedSelected:
-			_tryPlantAtMouse()
-		_updateHighlight(event)
+func _on_mouse_moved() -> void:
+	if isBagOpen:
+		return
+	if _isPlanting and isSeedSelected:
+		_tryPlantAtMouse()
+	_updateHighlight()
 
-	if event is InputEventKey and event.pressed and not event.echo:
-		_handle_hotbar_key(event.keycode)
+func _on_hotbar_key(keycode: int) -> void:
+	if isBagOpen:
+		return
+	_handle_hotbar_key(keycode)
 
-		if event.keycode == KEY_K:
-			TimeManager.skip4Steps()
-		if event.keycode == KEY_L:
-			TimeManager.skipToNextDay()
+func _on_skip_steps() -> void:
+	if isBagOpen:
+		return
+	TimeManager.skip4Steps()
+
+func _on_skip_day() -> void:
+	if isBagOpen:
+		return
+	TimeManager.skipToNextDay()
 
 # 数字键 1~9 选择前 9 格，0 选择第 10 格
 func _handle_hotbar_key(keycode: int) -> void:
@@ -203,6 +220,8 @@ func _handle_hotbar_key(keycode: int) -> void:
 func _tryPlantAtMouse():
 	if not isSeedSelected or not referenceLayer or not farmManager:
 		return
+	if _state_machine.is_action_active():
+		return
 	var mouse_local := referenceLayer.get_local_mouse_position()
 	var target_cell := FarmManager.world_to_cell(mouse_local)
 	if not _isPlantingCellTarget(target_cell):
@@ -216,6 +235,8 @@ func _tryPlantAtMouse():
 # ==================== 工具使用 ====================
 func _tryUseToolAtMouse():
 	if not isToolSelected or selectedTool == null or not referenceLayer or not farmManager:
+		return
+	if _state_machine.is_action_active():
 		return
 	# 鼠标在 UI 上时不操作世界
 	if get_viewport().gui_get_hovered_control() != null:
@@ -273,10 +294,13 @@ func _tool_use_vertex(vertex: Vector2i) -> bool:
 	return false
 
 func _play_tool_use_animation(tool: ToolData) -> void:
-	# useAnimation 留空时不做任何事；手动填入动画名后自动播放
+	# useAnimation 留空时不做动作状态；填入动画名后由 ActionState 播放并锁定移动
 	if tool == null or tool.useAnimation.is_empty():
 		return
-	_playAnimation(tool.useAnimation)
+	var animation_name := tool.useAnimation
+	if not animation_name.contains("_"):
+		animation_name = "%s_%s" % [animation_name, String(_motor.get_facing_suffix())]
+	_state_machine.play_action(StringName(animation_name), 0.35)
 
 # ==================== 高亮系统 ====================
 func _onHotBarChanged(_index: int):
@@ -441,6 +465,10 @@ func _getSelectedItem() -> ItemData:
 	var index = hotBarUi.selectedIndex
 	return hotBarUi.hotBarInventory.getItemAt(index)
 
+# 供客栈/餐饮交互查询当前快捷栏选中的物品（例如抹布）
+func get_selected_hotbar_item() -> ItemData:
+	return _getSelectedItem()
+
 # ==================== 种植 ====================
 func _tryPlant(vertex: Vector2i):
 	if not farmManager or not playerInventory:
@@ -459,9 +487,11 @@ func _tryPlant(vertex: Vector2i):
 		# 种子用完后 _updateSelectedItemState 会清空高亮和种植状态
 		_updateSelectedItemState()
 
-# ==================== 移动 ====================
-func _physics_process(_delta: float) -> void:
-	_movementLoop()
+# ==================== 移动 / 状态机 ====================
+func _physics_process(delta: float) -> void:
+	_update_move_intent()
+	_state_machine.tick(delta)
+
 	if isSeedSelected or isToolSelected:
 		var currentGrid = _getPlayerGrid()
 		if currentGrid != _lastRangePlayerGrid:
@@ -469,9 +499,5 @@ func _physics_process(_delta: float) -> void:
 			_refreshRangeHighlight()
 		_updateHighlight()
 
-func _movementLoop() -> void:
-	moveDirection.x = int(Input.is_action_pressed("walk_right")) - int(Input.is_action_pressed("walk_left"))
-	moveDirection.y = (int(Input.is_action_pressed("walk_down")) - int(Input.is_action_pressed("walk_up"))) / float(2)
-	set_velocity(moveDirection.normalized() * speed)
-	move_and_slide()
-	_updateMoveAnimation()
+func _update_move_intent() -> void:
+	_motor.set_move_intent(_input_source.get_move_intent())

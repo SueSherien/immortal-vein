@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterPartData" format=3 uid="uid://ce5vcifgd7fwb"]
+
+[ext_resource type="Script" uid="uid://b6r16m43rcduw" path="res://resources/characters/character_part_data.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://cwnk1tf2eerft" path="res://assets/characters/char_human_eyes_idle_0.png" id="2_idle"]
+[ext_resource type="Texture2D" uid="uid://cxs8pb3raapw7" path="res://assets/characters/char_human_eyes_walk_0.png" id="3_walk"]
+
+[resource]
+script = ExtResource("1_script")
+part_id = &"eyes_default"
+display_name = "默认眼睛"
+slot = 2
+idle_texture = ExtResource("2_idle")
+idle_frame_size = Vector2i(32, 32)
+idle_direction_order = Array[String](["s", "sw", "w", "e", "se"])
+walk_texture = ExtResource("3_walk")
+walk_frame_size = Vector2i(32, 32)
+walk_direction_rows = {
+"e": 3,
+"s": 0,
+"se": 4,
+"sw": 1,
+"w": 2
+}
+sit_texture = ExtResource("2_idle")
+sit_frame_size = Vector2i(32, 32)
+supported_directions = Array[String](["s", "sw", "w", "e", "se"])
+z_index = 30
