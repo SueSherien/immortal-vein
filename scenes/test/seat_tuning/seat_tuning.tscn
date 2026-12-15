@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://cy7usj343ho6b"]
+
+[ext_resource type="Script" uid="uid://b2ybnyfvste38" path="res://scenes/test/seat_tuning/seat_tuning.gd" id="1_script"]
+
+[node name="SeatTuning" type="Node2D" unique_id=1664360986]
+script = ExtResource("1_script")
+small_offset_sw = Vector2(-1, 8)
+small_offset_nw = Vector2(-3, 6)
+small_offset_ne = Vector2(3, 6)
+small_offset_se = Vector2(1, 8)
+big_offset_sw = Vector2(1, -1)
+big_offset_nw = Vector2(-3, -4)
+big_offset_ne = Vector2(3, -4)
+big_offset_se = Vector2(-1, -1)
+big_offset_2_sw = Vector2(-3, 9)
+big_offset_2_nw = Vector2(-3, 8)
+big_offset_2_ne = Vector2(3, 8)
+big_offset_2_se = Vector2(3, 9)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1018713773]
+position = Vector2(0, 120)
+zoom = Vector2(1.6, 1.6)

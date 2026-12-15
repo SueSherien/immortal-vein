@@ -2,7 +2,7 @@
 
 [ext_resource type="Texture2D" uid="uid://c1q8vidwjh6bs" path="res://assets/tilesets/hightlight_tile.png" id="1_c52w3"]
 [ext_resource type="Texture2D" uid="uid://s7vcu7h78isw" path="res://assets/tilesets/hightlight2_tile.png" id="2_h7h35"]
-[ext_resource type="Texture2D" uid="uid://chk3xs04kxc06" path="res://assets/tilesets/tile_insidewa_type1.png" id="3_80e72"]
+[ext_resource type="Texture2D" uid="uid://chk3xs04kxc06" path="res://assets/tilesets/tile_insidewall_type1.png" id="3_80e72"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_hlbi2"]
 texture = ExtResource("1_c52w3")

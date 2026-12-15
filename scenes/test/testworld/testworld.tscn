@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://x2smih5vca81" path="res://ui/game/main_ui.tscn" id="4_u4oaw"]
 [ext_resource type="Texture2D" uid="uid://ch8hhxnrkccrf" path="res://assets/buildings/house.png" id="8_u4oaw"]
 [ext_resource type="Script" uid="uid://ck3chgl73lg02" path="res://scenes/test/testworld/testworld.gd" id="9_world"]
-[ext_resource type="PackedScene" path="res://scenes/objects/inn_portal/inn_portal.tscn" id="11_portal"]
+[ext_resource type="PackedScene" uid="uid://cc0spe3eom641" path="res://scenes/objects/inn_portal/inn_portal.tscn" id="11_portal"]
 [ext_resource type="Script" uid="uid://b0o0mvk7wrwhn" path="res://scenes/characters/npc/diner_spawn_point.gd" id="12_diner_spawn"]
 
 [node name="TestWorld" type="Node2D" unique_id=417602085]

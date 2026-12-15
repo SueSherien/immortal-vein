@@ -69,6 +69,13 @@ func _spawn(obj: WorldGridObject) -> void:
 		return
 	add_child(node)
 	node.global_position = compute_object_position(obj.anchor, placeable.get_footprint(), obj.mirrored, node) + placeable.visualOffset
+	PlaceableShadow.apply(
+		node, placeable, obj.mirrored,
+		node.to_local(footprint_shadow_center_global(
+			obj.anchor, placeable.get_footprint(), obj.mirrored,
+			float(placeable.shadowTexture.get_size().y) if placeable.shadowTexture != null else 0.0
+		))
+	)
 	node.set_meta("world_grid_object_id", obj.id)
 	_nodes[obj.id] = node
 
@@ -77,6 +84,23 @@ func _spawn(obj: WorldGridObject) -> void:
 
 # 世界格的对齐：与 inn 的 _object_bbox_center + _visual_position 完全一致。
 # anchor/footprint 都是菱形格；front = 菱形 footprint 的最前格。
+# 阴影贴图区域中心（世界坐标）：横向对齐占地格中心，纵向把贴图底边对齐占地范围底边。
+func footprint_shadow_center_global(anchor: Vector2i, footprint: Vector2i, mirrored: bool, texture_height: float = 0.0) -> Vector2:
+	var cells := WorldGridManager.cells_for_footprint(anchor, footprint, mirrored)
+	if cells.is_empty():
+		return global_position
+	var sum := Vector2.ZERO
+	for cell in cells:
+		sum += WorldGridManager.cell_to_global(cell)
+	var center := sum / float(cells.size())
+	if texture_height <= 0.0:
+		return center
+	var fp := Vector2i(maxi(1, footprint.x), maxi(1, footprint.y))
+	var size := Vector2i(fp.y, fp.x) if mirrored else fp
+	var half := FarmManager.get_tile_half_size()
+	var footprint_height := float(size.x + size.y) * half.y
+	return Vector2(center.x, center.y + footprint_height * 0.5 - texture_height * 0.5)
+
 func compute_object_position(anchor: Vector2i, footprint: Vector2i, mirrored: bool, node: Node2D) -> Vector2:
 	var ref := FarmManager.get_reference_layer()
 	if ref == null or node == null:
@@ -121,7 +145,7 @@ func node_visible_rect(node: Node2D) -> Rect2:
 func _collect_sprites(node: Node) -> Array[Sprite2D]:
 	var result: Array[Sprite2D] = []
 	for child in node.get_children():
-		if child is Sprite2D:
+		if child is Sprite2D and not PlaceableShadow.is_shadow_sprite(child):
 			result.append(child as Sprite2D)
 		result.append_array(_collect_sprites(child))
 	return result

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CharacterPosePreset" format=3 uid="uid://dwa5ajisohpq8"]
+
+[ext_resource type="Script" uid="uid://b6ujhdq7aeumq" path="res://resources/characters/character_pose_preset.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+pose_id = &"sit_back"
+layer_order = Array[StringName]([&"SuitLower", &"BackHair", &"Head", &"SuitUpper", &"FrontHair", &"Eyes"])
+hide_nodes = Array[StringName]([&"Eyes"])
+layer_z = {
+"BackHair": 6,
+"Eyes": 3,
+"FrontHair": 4,
+"Head": 3,
+"SuitLower": 1,
+"SuitUpper": 5
+}

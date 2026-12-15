@@ -2,7 +2,8 @@
 
 [ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_anuut"]
 [ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
-[ext_resource type="PackedScene" path="res://scenes/objects/equipment/operating/big_chair.tscn" id="3_scene"]
+[ext_resource type="PackedScene" uid="uid://c5qcicj7s7fyg" path="res://scenes/objects/equipment/operating/big_chair.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="4_vkhdo"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_vkhdo"]
 atlas = ExtResource("1_anuut")
@@ -12,15 +13,28 @@ region = Rect2(0, 224, 64, 48)
 atlas = ExtResource("1_anuut")
 region = Rect2(64, 224, 64, 48)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_w1lnw"]
+atlas = ExtResource("4_vkhdo")
+region = Rect2(80, 0, 64, 32)
+
 [resource]
 script = ExtResource("1_data")
 scene = ExtResource("3_scene")
-category = 1
-requiredZone = 2
+category = 2
 role = 2
 footprint = Vector2i(3, 1)
 mirroredTexture = SubResource("AtlasTexture_jfbj3")
+shadowTexture = SubResource("AtlasTexture_w1lnw")
 mirrorable = true
+seat_count = 2
+seat_offset_sw = Vector2(1, -1)
+seat_offset_nw = Vector2(-3, -4)
+seat_offset_ne = Vector2(3, -4)
+seat_offset_se = Vector2(-1, -1)
+seat_offset_2_sw = Vector2(-3, 9)
+seat_offset_2_nw = Vector2(-3, 8)
+seat_offset_2_ne = Vector2(3, 8)
+seat_offset_2_se = Vector2(3, 9)
 itemId = 109
 itemName = "大椅子"
 itemTexture = SubResource("AtlasTexture_vkhdo")

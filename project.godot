@@ -25,6 +25,7 @@ SceneRouter="*res://scripts/scene_router.gd"
 CookingManager="*res://scripts/cooking_manager.gd"
 GroundItemManager="*res://scripts/ground_item_manager.gd"
 BusinessManager="*res://scripts/business_manager.gd"
+MenuManager="*res://scripts/menu_manager.gd"
 DiningManager="*res://scripts/dining_manager.gd"
 
 [display]

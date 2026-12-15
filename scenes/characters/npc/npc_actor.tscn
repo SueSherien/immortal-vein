@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://jp43rheii0b2"]
 
 [ext_resource type="Script" uid="uid://q0q54kxmksx2" path="res://scenes/characters/npc/npc_actor.gd" id="1_actor"]
-[ext_resource type="PackedScene" path="res://scenes/characters/visual/character_visual.tscn" id="2_visual"]
+[ext_resource type="PackedScene" path="res://scenes/characters/BaseCharacter/VisualRoot.tscn" id="2_visual"]
 [ext_resource type="PackedScene" path="res://scenes/characters/core/character_motor.tscn" id="3_motor"]
 [ext_resource type="PackedScene" path="res://scenes/characters/core/character_state_machine.tscn" id="4_state_machine"]
 
@@ -17,7 +17,7 @@ script = ExtResource("1_actor")
 rotation = 1.5707964
 shape = SubResource("CapsuleShape2D_npc")
 
-[node name="CharacterVisual" parent="." unique_id=1032328213 instance=ExtResource("2_visual")]
+[node name="VisualRoot" parent="." unique_id=1032328213 instance=ExtResource("2_visual")]
 
 [node name="CharacterMotor" parent="." unique_id=1496551051 instance=ExtResource("3_motor")]
 

@@ -3,7 +3,7 @@
 [ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://bnj6w4u4x34kv" path="res://ui/objects/stove_ui.gd" id="2_script"]
 
-[node name="StoveUi" type="Control"]
+[node name="StoveUi" type="Control" unique_id=1893770938]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -13,7 +13,7 @@ grow_vertical = 2
 theme = ExtResource("1_theme")
 script = ExtResource("2_script")
 
-[node name="Dim" type="ColorRect" parent="."]
+[node name="Dim" type="ColorRect" parent="." unique_id=706753887]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,7 +22,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.35)
 
-[node name="IfoPanel" type="PanelContainer" parent="."]
+[node name="IfoPanel" type="PanelContainer" parent="." unique_id=1676193596]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 10.0
@@ -30,70 +30,68 @@ offset_right = 440.0
 offset_bottom = 208.0
 theme_type_variation = &"PaperPanel"
 
-[node name="Margin" type="MarginContainer" parent="IfoPanel"]
+[node name="Margin" type="MarginContainer" parent="IfoPanel" unique_id=2124258000]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="HBox" type="HBoxContainer" parent="IfoPanel/Margin"]
+[node name="HBox" type="HBoxContainer" parent="IfoPanel/Margin" unique_id=438748960]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="IconColumn" type="VBoxContainer" parent="IfoPanel/Margin/HBox"]
+[node name="IconColumn" type="VBoxContainer" parent="IfoPanel/Margin/HBox" unique_id=1800330654]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="IconCenter" type="CenterContainer" parent="IfoPanel/Margin/HBox/IconColumn"]
+[node name="IconCenter" type="CenterContainer" parent="IfoPanel/Margin/HBox/IconColumn" unique_id=536557304]
 custom_minimum_size = Vector2(100, 100)
 layout_mode = 2
 
-[node name="Icon" type="TextureRect" parent="IfoPanel/Margin/HBox/IconColumn/IconCenter"]
+[node name="Icon" type="TextureRect" parent="IfoPanel/Margin/HBox/IconColumn/IconCenter" unique_id=623835162]
 custom_minimum_size = Vector2(96, 96)
 layout_mode = 2
-texture = null
 expand_mode = 1
 stretch_mode = 3
 
-[node name="EncyclopediaButton" type="Button" parent="IfoPanel/Margin/HBox/IconColumn"]
+[node name="EncyclopediaButton" type="Button" parent="IfoPanel/Margin/HBox/IconColumn" unique_id=297366959]
 layout_mode = 2
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 13
 text = "百科"
 
-[node name="InfoVBox" type="VBoxContainer" parent="IfoPanel/Margin/HBox"]
+[node name="InfoVBox" type="VBoxContainer" parent="IfoPanel/Margin/HBox" unique_id=2127202090]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="TabHBox" type="HBoxContainer" parent="IfoPanel/Margin/HBox/InfoVBox"]
+[node name="TabHBox" type="HBoxContainer" parent="IfoPanel/Margin/HBox/InfoVBox" unique_id=216631886]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="BasicButton" type="Button" parent="IfoPanel/Margin/HBox/InfoVBox/TabHBox"]
+[node name="BasicButton" type="Button" parent="IfoPanel/Margin/HBox/InfoVBox/TabHBox" unique_id=1745906007]
 layout_mode = 2
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 13
 text = "基本信息"
 
-[node name="EffectButton" type="Button" parent="IfoPanel/Margin/HBox/InfoVBox/TabHBox"]
+[node name="EffectButton" type="Button" parent="IfoPanel/Margin/HBox/InfoVBox/TabHBox" unique_id=128052843]
 layout_mode = 2
 theme_type_variation = &"UsualButton"
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 13
 text = "作用"
 
-[node name="InfoScroll" type="ScrollContainer" parent="IfoPanel/Margin/HBox/InfoVBox"]
+[node name="InfoScroll" type="ScrollContainer" parent="IfoPanel/Margin/HBox/InfoVBox" unique_id=2043449723]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="InfoLabel" type="Label" parent="IfoPanel/Margin/HBox/InfoVBox/InfoScroll"]
+[node name="InfoLabel" type="Label" parent="IfoPanel/Margin/HBox/InfoVBox/InfoScroll" unique_id=1112095479]
 custom_minimum_size = Vector2(292, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
@@ -101,7 +99,7 @@ theme_override_font_sizes/font_size = 12
 text = "名称：新法红烧肉"
 autowrap_mode = 3
 
-[node name="SearchPanel" type="PanelContainer" parent="."]
+[node name="SearchPanel" type="PanelContainer" parent="." unique_id=1653412956]
 layout_mode = 0
 offset_left = 448.0
 offset_top = 10.0
@@ -109,18 +107,18 @@ offset_right = 952.0
 offset_bottom = 46.0
 theme_type_variation = &"WoodPanel"
 
-[node name="Margin" type="MarginContainer" parent="SearchPanel"]
+[node name="Margin" type="MarginContainer" parent="SearchPanel" unique_id=1637948604]
 layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 4
 
-[node name="HBox" type="HBoxContainer" parent="SearchPanel/Margin"]
+[node name="HBox" type="HBoxContainer" parent="SearchPanel/Margin" unique_id=991339626]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="SearchEdit" type="LineEdit" parent="SearchPanel/Margin/HBox"]
+[node name="SearchEdit" type="LineEdit" parent="SearchPanel/Margin/HBox" unique_id=250883460]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"SearchPanel"
@@ -128,7 +126,7 @@ theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
 theme_override_font_sizes/font_size = 13
 placeholder_text = "输入菜谱名称检索"
 
-[node name="RecipePanel" type="PanelContainer" parent="."]
+[node name="RecipePanel" type="PanelContainer" parent="." unique_id=479293983]
 layout_mode = 0
 offset_left = 448.0
 offset_top = 50.0
@@ -136,26 +134,25 @@ offset_right = 952.0
 offset_bottom = 202.0
 theme_type_variation = &"WoodPanel"
 
-[node name="Margin" type="MarginContainer" parent="RecipePanel"]
+[node name="Margin" type="MarginContainer" parent="RecipePanel" unique_id=1782846989]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 6
 
-[node name="RecipeScroll" type="ScrollContainer" parent="RecipePanel/Margin"]
+[node name="RecipeScroll" type="ScrollContainer" parent="RecipePanel/Margin" unique_id=1991750632]
 layout_mode = 2
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="RecipeGrid" type="GridContainer" parent="RecipePanel/Margin/RecipeScroll"]
+[node name="RecipeGrid" type="GridContainer" parent="RecipePanel/Margin/RecipeScroll" unique_id=1978598218]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 columns = 8
 
-[node name="InventoryPanel" type="PanelContainer" parent="."]
+[node name="InventoryPanel" type="PanelContainer" parent="." unique_id=1999948230]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 212.0
@@ -163,37 +160,36 @@ offset_right = 440.0
 offset_bottom = 418.0
 theme_type_variation = &"WoodPanel"
 
-[node name="Margin" type="MarginContainer" parent="InventoryPanel"]
+[node name="Margin" type="MarginContainer" parent="InventoryPanel" unique_id=64180906]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 6
 
-[node name="VBox" type="VBoxContainer" parent="InventoryPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="InventoryPanel/Margin" unique_id=91447002]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="InvTitle" type="Label" parent="InventoryPanel/Margin/VBox"]
+[node name="InvTitle" type="Label" parent="InventoryPanel/Margin/VBox" unique_id=857652482]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
 theme_override_font_sizes/font_size = 13
 text = "全部食材"
 
-[node name="InvScroll" type="ScrollContainer" parent="InventoryPanel/Margin/VBox"]
+[node name="InvScroll" type="ScrollContainer" parent="InventoryPanel/Margin/VBox" unique_id=1254390237]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="InvGrid" type="GridContainer" parent="InventoryPanel/Margin/VBox/InvScroll"]
+[node name="InvGrid" type="GridContainer" parent="InventoryPanel/Margin/VBox/InvScroll" unique_id=2050523145]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 columns = 8
 
-[node name="CookPanel" type="PanelContainer" parent="."]
+[node name="CookPanel" type="PanelContainer" parent="." unique_id=780954404]
 layout_mode = 0
 offset_left = 448.0
 offset_top = 206.0
@@ -201,78 +197,78 @@ offset_right = 952.0
 offset_bottom = 418.0
 theme_type_variation = &"WoodPanel"
 
-[node name="Margin" type="MarginContainer" parent="CookPanel"]
+[node name="Margin" type="MarginContainer" parent="CookPanel" unique_id=1455279405]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 6
 
-[node name="VBox" type="VBoxContainer" parent="CookPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="CookPanel/Margin" unique_id=1735010157]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RowMain" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
+[node name="RowMain" type="HBoxContainer" parent="CookPanel/Margin/VBox" unique_id=973778650]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowMain"]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowMain" unique_id=658129846]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
 theme_override_font_sizes/font_size = 20
 text = "主"
 
-[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowMain"]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowMain" unique_id=455357169]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RowSide" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
+[node name="RowSide" type="HBoxContainer" parent="CookPanel/Margin/VBox" unique_id=1011217088]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowSide"]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowSide" unique_id=108874504]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
 theme_override_font_sizes/font_size = 20
 text = "配"
 
-[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowSide"]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowSide" unique_id=2063739304]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RowSeasoning" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
+[node name="RowSeasoning" type="HBoxContainer" parent="CookPanel/Margin/VBox" unique_id=1592922852]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowSeasoning"]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowSeasoning" unique_id=1415831144]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
 theme_override_font_sizes/font_size = 20
 text = "味"
 
-[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowSeasoning"]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowSeasoning" unique_id=1370188875]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RowMisc" type="HBoxContainer" parent="CookPanel/Margin/VBox"]
+[node name="RowMisc" type="HBoxContainer" parent="CookPanel/Margin/VBox" unique_id=904346676]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowMisc"]
+[node name="GroupLabel" type="Label" parent="CookPanel/Margin/VBox/RowMisc" unique_id=626528315]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
 theme_override_font_sizes/font_size = 20
 text = "杂"
 
-[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowMisc"]
+[node name="Slots" type="HBoxContainer" parent="CookPanel/Margin/VBox/RowMisc" unique_id=1436874141]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="BottomBar" type="PanelContainer" parent="."]
+[node name="BottomBar" type="PanelContainer" parent="." unique_id=579817018]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 424.0
@@ -280,33 +276,33 @@ offset_right = 952.0
 offset_bottom = 532.0
 theme_type_variation = &"WoodPanel"
 
-[node name="Margin" type="MarginContainer" parent="BottomBar"]
+[node name="Margin" type="MarginContainer" parent="BottomBar" unique_id=246654028]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 6
 
-[node name="HBox" type="HBoxContainer" parent="BottomBar/Margin"]
+[node name="HBox" type="HBoxContainer" parent="BottomBar/Margin" unique_id=1534764002]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="StatusVBox" type="VBoxContainer" parent="BottomBar/Margin/HBox"]
+[node name="StatusVBox" type="VBoxContainer" parent="BottomBar/Margin/HBox" unique_id=1625915520]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="CountdownLabel" type="Label" parent="BottomBar/Margin/HBox/StatusVBox"]
+[node name="CountdownLabel" type="Label" parent="BottomBar/Margin/HBox/StatusVBox" unique_id=2022637034]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
 theme_override_font_sizes/font_size = 14
 text = "选择菜谱后点击开始制作"
 
-[node name="MultiplierHBox" type="HBoxContainer" parent="BottomBar/Margin/HBox/StatusVBox"]
+[node name="MultiplierHBox" type="HBoxContainer" parent="BottomBar/Margin/HBox/StatusVBox" unique_id=1744438297]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="X10" type="Button" parent="BottomBar/Margin/HBox/StatusVBox/MultiplierHBox"]
+[node name="X10" type="Button" parent="BottomBar/Margin/HBox/StatusVBox/MultiplierHBox" unique_id=1531957120]
 custom_minimum_size = Vector2(56, 30)
 layout_mode = 2
 theme_type_variation = &"UsualButton"
@@ -314,7 +310,7 @@ theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 13
 text = "x10"
 
-[node name="X20" type="Button" parent="BottomBar/Margin/HBox/StatusVBox/MultiplierHBox"]
+[node name="X20" type="Button" parent="BottomBar/Margin/HBox/StatusVBox/MultiplierHBox" unique_id=1591824261]
 custom_minimum_size = Vector2(56, 30)
 layout_mode = 2
 theme_type_variation = &"UsualButton"
@@ -322,7 +318,7 @@ theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 13
 text = "x20"
 
-[node name="StartButton" type="Button" parent="BottomBar/Margin/HBox"]
+[node name="StartButton" type="Button" parent="BottomBar/Margin/HBox" unique_id=1356559853]
 custom_minimum_size = Vector2(96, 38)
 layout_mode = 2
 theme_type_variation = &"UsualButton"
@@ -330,7 +326,7 @@ theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 14
 text = "开始制作"
 
-[node name="SaveButton" type="Button" parent="BottomBar/Margin/HBox"]
+[node name="SaveButton" type="Button" parent="BottomBar/Margin/HBox" unique_id=1418621290]
 custom_minimum_size = Vector2(96, 38)
 layout_mode = 2
 theme_type_variation = &"UsualButton"
@@ -338,7 +334,7 @@ theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 14
 text = "保存菜谱"
 
-[node name="ExitButton" type="Button" parent="BottomBar/Margin/HBox"]
+[node name="ExitButton" type="Button" parent="BottomBar/Margin/HBox" unique_id=1596406584]
 custom_minimum_size = Vector2(96, 38)
 layout_mode = 2
 theme_type_variation = &"UsualButton"
@@ -346,7 +342,7 @@ theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 14
 text = "退出灶台"
 
-[node name="EncyclopediaPopup" type="PanelContainer" parent="."]
+[node name="EncyclopediaPopup" type="PanelContainer" parent="." unique_id=549578864]
 visible = false
 layout_mode = 1
 anchors_preset = 8
@@ -362,30 +358,29 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_type_variation = &"PaperPanel"
 
-[node name="Margin" type="MarginContainer" parent="EncyclopediaPopup"]
+[node name="Margin" type="MarginContainer" parent="EncyclopediaPopup" unique_id=209228458]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 8
 
-[node name="VBox" type="VBoxContainer" parent="EncyclopediaPopup/Margin"]
+[node name="VBox" type="VBoxContainer" parent="EncyclopediaPopup/Margin" unique_id=259391977]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="TitleLabel" type="Label" parent="EncyclopediaPopup/Margin/VBox"]
+[node name="TitleLabel" type="Label" parent="EncyclopediaPopup/Margin/VBox" unique_id=1317533301]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
 theme_override_font_sizes/font_size = 18
 text = "百科"
 
-[node name="Scroll" type="ScrollContainer" parent="EncyclopediaPopup/Margin/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="EncyclopediaPopup/Margin/VBox" unique_id=628734253]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="ContentLabel" type="Label" parent="EncyclopediaPopup/Margin/VBox/Scroll"]
+[node name="ContentLabel" type="Label" parent="EncyclopediaPopup/Margin/VBox/Scroll" unique_id=1315164184]
 custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.15, 0.08, 0.03, 1)
@@ -393,7 +388,7 @@ theme_override_font_sizes/font_size = 13
 text = "暂无百科资料"
 autowrap_mode = 3
 
-[node name="CloseButton" type="Button" parent="EncyclopediaPopup/Margin/VBox"]
+[node name="CloseButton" type="Button" parent="EncyclopediaPopup/Margin/VBox" unique_id=1739089863]
 custom_minimum_size = Vector2(110, 30)
 layout_mode = 2
 size_flags_horizontal = 4

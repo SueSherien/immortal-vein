@@ -1,0 +1,92 @@
+[gd_scene format=3 uid="uid://ciet5xt31dn7t"]
+
+[ext_resource type="Script" uid="uid://benk25kxidavf" path="res://ui/slots/reputation_badge.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://djjvincm6t563" path="res://assets/ui/game_ui_usual.png" id="2_atlas"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_green"]
+atlas = ExtResource("2_atlas")
+region = Rect2(144, 64, 7, 9)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_blue"]
+atlas = ExtResource("2_atlas")
+region = Rect2(151, 64, 7, 9)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_purple"]
+atlas = ExtResource("2_atlas")
+region = Rect2(158, 64, 7, 9)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gold"]
+atlas = ExtResource("2_atlas")
+region = Rect2(165, 64, 7, 9)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_orange"]
+atlas = ExtResource("2_atlas")
+region = Rect2(172, 64, 7, 9)
+
+[node name="ReputationBadge" type="Control" unique_id=816395898]
+visible = false
+custom_minimum_size = Vector2(10, 10)
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Green" type="TextureRect" parent="." unique_id=1217987327]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_green")
+expand_mode = 1
+
+[node name="Blue" type="TextureRect" parent="." unique_id=172510196]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_blue")
+expand_mode = 1
+
+[node name="Purple" type="TextureRect" parent="." unique_id=1630327110]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_purple")
+expand_mode = 1
+
+[node name="Gold" type="TextureRect" parent="." unique_id=736916075]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_gold")
+expand_mode = 1
+
+[node name="Orange" type="TextureRect" parent="." unique_id=27746868]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_orange")
+expand_mode = 1

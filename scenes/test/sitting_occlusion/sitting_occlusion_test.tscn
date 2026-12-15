@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://cu8ekus3f1usy"]
+
+[ext_resource type="Script" uid="uid://dqcmguo06atm6" path="res://scenes/test/sitting_occlusion/sitting_occlusion_test.gd" id="1_test"]
+
+[node name="SittingOcclusionTest" type="Node2D" unique_id=1502196587]
+y_sort_enabled = true
+script = ExtResource("1_test")

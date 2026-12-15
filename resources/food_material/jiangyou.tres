@@ -13,5 +13,5 @@ itemId = 4
 itemName = "酱油"
 itemTexture = SubResource("AtlasTexture_mmaag")
 kind = 5
-value = 2
+value = 100
 metadata/_custom_type_script = "uid://cbffgljbv870t"

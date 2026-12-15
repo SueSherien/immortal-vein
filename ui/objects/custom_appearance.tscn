@@ -2,7 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://dr5y0dg4od0vw" path="res://ui/objects/custom_appearance.gd" id="2_script"]
-[ext_resource type="PackedScene" uid="uid://2dxs7nrpfovu" path="res://scenes/characters/visual/character_visual.tscn" id="3_visual"]
+[ext_resource type="PackedScene" path="res://scenes/characters/BaseCharacter/VisualRoot.tscn" id="3_visual"]
 
 [node name="CustomAppearance" type="Control" unique_id=1633092743]
 layout_mode = 3
@@ -67,7 +67,7 @@ custom_minimum_size = Vector2(350, 340)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="CharacterVisual" parent="Center/Panel/Margin/VBox/Main/PreviewPanel/PreviewControl" unique_id=1871260746 instance=ExtResource("3_visual")]
+[node name="VisualRoot" parent="Center/Panel/Margin/VBox/Main/PreviewPanel/PreviewControl" unique_id=1871260746 instance=ExtResource("3_visual")]
 position = Vector2(175, 315)
 
 [node name="OptionsScroll" type="ScrollContainer" parent="Center/Panel/Margin/VBox/Main" unique_id=64724701]

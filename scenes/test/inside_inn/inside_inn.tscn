@@ -15,6 +15,7 @@
 [ext_resource type="FontFile" uid="uid://ds6mg6n1hpb80" path="res://assets/ui/fonts/ChangBanDianSong-16.ttf" id="13_font"]
 [ext_resource type="PackedScene" path="res://ui/game/order_ui.tscn" id="14_order_ui"]
 [ext_resource type="Script" uid="uid://b0o0mvk7wrwhn" path="res://scenes/characters/npc/diner_spawn_point.gd" id="15_diner_spawn"]
+[ext_resource type="PackedScene" uid="uid://fopnmvwy2xkh" path="res://ui/objects/counter_ui.tscn" id="16_counter_ui"]
 
 [node name="InsideInn" type="Node2D" unique_id=802952690]
 y_sort_enabled = true
@@ -106,6 +107,13 @@ y_sort_enabled = true
 [node name="Objects" type="Node2D" parent="." unique_id=1009367005]
 y_sort_enabled = true
 
+[node name="Player" parent="Objects" unique_id=117244077 instance=ExtResource("4_player")]
+position = Vector2(96, 48)
+
+[node name="Camera2D" type="Camera2D" parent="Objects/Player" unique_id=373214726]
+
+[node name="GameUI" parent="Objects/Player" unique_id=1902006047 instance=ExtResource("5_ui")]
+
 [node name="ZoneOverlay" type="Node2D" parent="." unique_id=1007564124]
 z_index = -5
 script = ExtResource("2_zone")
@@ -120,13 +128,6 @@ script = ExtResource("3_preview")
 [node name="EditorCamera" type="Camera2D" parent="." unique_id=1640755784]
 enabled = false
 
-[node name="Player" parent="." unique_id=117244077 instance=ExtResource("4_player")]
-position = Vector2(96, 48)
-
-[node name="Camera2D" type="Camera2D" parent="Player" unique_id=373214726]
-
-[node name="GameUI" parent="Player" unique_id=1902006047 instance=ExtResource("5_ui")]
-
 [node name="BuildCanvas" type="CanvasLayer" parent="." unique_id=1248225049]
 layer = 2
 
@@ -138,6 +139,8 @@ layer = 3
 [node name="StoveUi" parent="UILayer" unique_id=429818874 instance=ExtResource("10_stove_ui")]
 
 [node name="CupboardUi" parent="UILayer" unique_id=1444102690 instance=ExtResource("11_cupboard_ui")]
+
+[node name="CounterUi" parent="UILayer" unique_id=1444102691 instance=ExtResource("16_counter_ui")]
 
 [node name="CustomAppearance" parent="UILayer" unique_id=711009395 instance=ExtResource("13_custom_appearance")]
 

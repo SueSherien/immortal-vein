@@ -9,12 +9,12 @@ extends CharacterBody2D
 
 @export var playerInventory: Inventory
 
-@onready var _characterVisual: CharacterVisual = $CharacterVisual
+@onready var _visual: CharacterAnimator = $VisualRoot
 @onready var _motor: CharacterMotor = $CharacterMotor
 @onready var _state_machine: CharacterStateMachine = $CharacterStateMachine
 @onready var _input_source: PlayerInputSource = $PlayerInputSource
-@onready var _held_dish_0: Sprite2D = get_node_or_null("CharacterVisual/HeldDish0") as Sprite2D
-@onready var _held_dish_1: Sprite2D = get_node_or_null("CharacterVisual/HeldDish1") as Sprite2D
+@onready var _held_dish_0: Sprite2D = get_node_or_null("VisualRoot/HeldDish0") as Sprite2D
+@onready var _held_dish_1: Sprite2D = get_node_or_null("VisualRoot/HeldDish1") as Sprite2D
 
 # 本局运行时外观；切换场景后重建 Player 时继续沿用。
 # 后续接入存档时可替换为 PlayerProfile。
@@ -55,15 +55,15 @@ func _ready():
 	_input_source.skip_steps.connect(_on_skip_steps)
 	_input_source.skip_day.connect(_on_skip_day)
 
-	if _runtime_appearance != null and _characterVisual != null:
-		_characterVisual.apply_appearance(_runtime_appearance)
+	if _runtime_appearance != null and _visual != null:
+		_visual.apply_appearance(_runtime_appearance)
 
 	_motor.setup(self)
 	var context := CharacterContext.new()
 	context.actor = self
 	context.body = self
 	context.motor = _motor
-	context.visual = _characterVisual
+	context.visual = _visual
 	_state_machine.setup(context)
 
 	if not playerInventory:
@@ -91,18 +91,18 @@ func apply_character_appearance(value: CharacterAppearance) -> void:
 	if value == null:
 		return
 	_runtime_appearance = value
-	if _characterVisual != null:
-		_characterVisual.apply_appearance(value)
+	if _visual != null:
+		_visual.apply_appearance(value)
 
 func get_character_appearance() -> CharacterAppearance:
-	return _characterVisual.appearance if _characterVisual != null else null
+	return _visual.appearance if _visual != null else null
 
 # 手上拿着的菜：直接显示在角色身上，同时切换 holding_walk 动画。
 func set_held_dishes(dishes: Array) -> void:
 	_set_held_dish_sprite(_held_dish_0, dishes, 0)
 	_set_held_dish_sprite(_held_dish_1, dishes, 1)
-	if _characterVisual != null:
-		_characterVisual.set_holding(not dishes.is_empty())
+	if _visual != null:
+		_visual.set_holding(not dishes.is_empty())
 
 func _set_held_dish_sprite(sprite: Sprite2D, dishes: Array, index: int) -> void:
 	if sprite == null:

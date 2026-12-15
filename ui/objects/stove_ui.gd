@@ -39,6 +39,7 @@ const COOK_SLOTS_PER_ROW: int = 8
 ]
 
 var _anchor: Vector2i = Vector2i.ZERO
+var _cooking_tool: int = CookingTool.Kind.STOVE
 var _storages: Array[Inventory] = []
 var _player_inventory: Inventory = null
 var _selected_recipe: RecipeData = null
@@ -74,8 +75,9 @@ func _ready() -> void:
 	_popup.hide()
 	hide()
 
-func open(anchor: Vector2i, inventories: Array, player_inventory: Inventory) -> void:
+func open(anchor: Vector2i, inventories: Array, player_inventory: Inventory, cooking_tool: int = CookingTool.Kind.STOVE) -> void:
 	_anchor = anchor
+	_cooking_tool = cooking_tool
 	_storages.clear()
 	for inv in inventories:
 		if inv is Inventory:
@@ -86,9 +88,12 @@ func open(anchor: Vector2i, inventories: Array, player_inventory: Inventory) -> 
 	_selected_inventory_index = -1
 	_popup.hide()
 
+	# 同一套 UI 服务不同厨房工具：切换工具时清掉不属于当前工具的已选菜谱。
+	if _selected_recipe != null and int(_selected_recipe.cooking_tool) != _cooking_tool:
+		_selected_recipe = null
 	_refresh_recipe_list()
 	var known := _get_filtered_known_recipes()
-	if _selected_recipe == null or not CookingManager.is_recipe_known(_selected_recipe):
+	if _selected_recipe == null or not CookingManager.is_recipe_known(_selected_recipe) or int(_selected_recipe.cooking_tool) != _cooking_tool:
 		_selected_recipe = null
 		if not known.is_empty():
 			_select_recipe(known[0])
@@ -130,6 +135,8 @@ func _get_filtered_known_recipes() -> Array[RecipeData]:
 	for recipe in CookingManager.get_recipes():
 		if not CookingManager.is_recipe_known(recipe):
 			continue
+		if int(recipe.cooking_tool) != _cooking_tool:
+			continue
 		if not keyword.is_empty() and not recipe.recipeName.contains(keyword):
 			continue
 		result.append(recipe)
@@ -152,6 +159,7 @@ func _refresh_recipe_list() -> void:
 		slot.item = recipe.product
 		slot.count = 1
 		button.displaySlot(slot)
+		button.set_reputation(recipe.reputation)
 		button.pressed.connect(_on_recipe_pressed.bind(recipe))
 	_refresh_recipe_highlights()
 
@@ -206,7 +214,7 @@ func _refresh_info() -> void:
 		lines.append("名称：%s" % recipe.recipeName)
 		lines.append("简介：%s" % (recipe.description if not recipe.description.is_empty() else "暂无"))
 		lines.append("做法：%s" % recipe.get_method_text())
-		lines.append("设备：%s" % recipe.equipment)
+		lines.append("设备：%s" % recipe.get_equipment_name())
 		lines.append("")
 		lines.append("【材料】")
 		lines.append("主：" + _format_group(recipe.main))
@@ -215,7 +223,11 @@ func _refresh_info() -> void:
 		lines.append("杂：" + _format_group(recipe.misc))
 		lines.append("")
 		lines.append("【商业属性】")
-		lines.append("价值：%d" % recipe.get_default_value())
+		lines.append("售价：%s / 份" % MoneyUtils.format_text(recipe.get_unit_price()))
+		lines.append("整批成本：%s（%d 份）" % [
+			MoneyUtils.format_text(recipe.get_batch_value()),
+			maxi(1, recipe.baseYield),
+		])
 		lines.append("声望：%d（累计销量）" % recipe.reputation)
 		lines.append("产量：%d / 次（x20 翻倍）" % recipe.baseYield)
 		_info_label.text = "\n".join(lines)
@@ -317,7 +329,7 @@ func _inventory_item_allowed(item: ItemData) -> bool:
 	if item == null:
 		return false
 	if _selected_recipe == null:
-		return item.kind == ItemData.ItemKind.FOOD_MATERIALS
+		return item.is_cooking_ingredient()
 	for ingredient in _selected_recipe.get_all_ingredients():
 		if ingredient.is_allowed(item):
 			return true

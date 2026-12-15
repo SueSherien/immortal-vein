@@ -3,16 +3,29 @@
 [ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
 [ext_resource type="Texture2D" uid="uid://bbqymbtov0ndq" path="res://assets/objects/facility_hci_kitchen.png" id="2_tex"]
 [ext_resource type="PackedScene" uid="uid://jum0brs4yo7i" path="res://scenes/objects/equipment/kitchen/stove.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="4_86gvf"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
 atlas = ExtResource("2_tex")
-region = Rect2(0, 0, 96, 96)
+region = Rect2(0, 0, 96, 80)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ba51a"]
+atlas = ExtResource("2_tex")
+region = Rect2(96, 0, 96, 80)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0k0b2"]
+atlas = ExtResource("4_86gvf")
+region = Rect2(160, 48, 96, 48)
 
 [resource]
 script = ExtResource("1_data")
 scene = ExtResource("3_scene")
 requiredZone = 1
+cooking_tool = 1
 footprint = Vector2i(4, 2)
+mirroredTexture = SubResource("AtlasTexture_ba51a")
+shadowTexture = SubResource("AtlasTexture_0k0b2")
+mirrorable = true
 itemId = 101
 itemName = "灶台"
 itemTexture = SubResource("AtlasTexture_icon")

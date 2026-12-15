@@ -5,7 +5,7 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g81lp"]
 atlas = ExtResource("1_ihe8i")
-region = Rect2(0, 0, 96, 96)
+region = Rect2(0, 0, 96, 80)
 
 [node name="Stove" type="StaticBody2D" unique_id=1580332548]
 script = ExtResource("0_script")

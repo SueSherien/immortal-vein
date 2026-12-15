@@ -1,19 +1,18 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cc0spe3eom641"]
 
-[ext_resource type="Script" path="res://scenes/objects/inn_portal/inn_portal.gd" id="1_portal"]
+[ext_resource type="Script" uid="uid://1nhw4umqxo1s" path="res://scenes/objects/inn_portal/inn_portal.gd" id="1_portal"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_trigger"]
-radius = 50.0
+[sub_resource type="ConcavePolygonShape2D" id="ConcavePolygonShape2D_mu7b5"]
+segments = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0)
 
-[node name="InnPortal" type="Node2D"]
+[node name="InnPortal" type="Node2D" unique_id=1622414614]
 z_index = 1
 script = ExtResource("1_portal")
 
-[node name="Area" type="Area2D" parent="."]
+[node name="Area" type="Area2D" parent="." unique_id=776755949]
 collision_layer = 0
-collision_mask = 1
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Area"]
-shape = SubResource("CircleShape2D_trigger")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area" unique_id=1644225544]
+shape = SubResource("ConcavePolygonShape2D_mu7b5")
 
 [connection signal="body_entered" from="Area" to="." method="_on_area_body_entered"]

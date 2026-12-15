@@ -416,6 +416,19 @@ func _update_ghost_at_mouse() -> void:
 	_ghost_anchor = anchor
 	_ghost_cells = WorldGridManager.cells_for_footprint(anchor, footprint, mirrored)
 	_ghost.global_position = _layer.compute_object_position(anchor, footprint, mirrored, _ghost) + _ghost_data.visualOffset
+	# 抓取已有物品进行移动时不显示阴影；新放置预览才显示阴影。
+	if _moving_data == null:
+		PlaceableShadow.apply(
+			_ghost, _ghost_data, mirrored,
+			_ghost.to_local(_layer.footprint_shadow_center_global(
+				anchor, footprint, mirrored,
+				float(_ghost_data.shadowTexture.get_size().y) if _ghost_data.shadowTexture != null else 0.0
+			))
+		)
+	else:
+		var moving_shadow := PlaceableShadow.find_shadow(_ghost)
+		if moving_shadow != null:
+			moving_shadow.visible = false
 	var can_place := WorldGridManager.can_place_cells(_ghost_cells, _scene_id)
 	_ghost.modulate = Color(1, 1, 1, 0.7) if can_place else Color(1, 0.3, 0.3, 0.55)
 	_update_footprint_overlay(_ghost_cells, can_place)

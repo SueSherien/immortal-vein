@@ -1,0 +1,97 @@
+[gd_scene format=3 uid="uid://dmlnhoccg1ex8"]
+
+[ext_resource type="Script" uid="uid://dqf46x61uynur" path="res://ui/slots/menu_slot.gd" id="1_slot"]
+[ext_resource type="PackedScene" uid="uid://bbu1pfarrwlon" path="res://ui/slots/slot_item.tscn" id="2_item"]
+[ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="3_theme"]
+[ext_resource type="PackedScene" uid="uid://c3cueog5nj3hy" path="res://ui/slots/money_display.tscn" id="4_money"]
+[ext_resource type="PackedScene" uid="uid://ciet5xt31dn7t" path="res://ui/slots/reputation_badge.tscn" id="5_badge"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_name_frame"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.12, 0.06, 0.02, 1)
+
+[node name="MenuSlot" type="Control" unique_id=1904730361]
+custom_minimum_size = Vector2(64, 100)
+layout_mode = 3
+anchors_preset = 0
+theme = ExtResource("3_theme")
+script = ExtResource("1_slot")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=540099380]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 1
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 1
+theme_override_constants/margin_bottom = 1
+
+[node name="VBox" type="VBoxContainer" parent="Margin" unique_id=1412720001]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/VBox" unique_id=1712317059]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="IconPanel" type="PanelContainer" parent="Margin/VBox/TopRow" unique_id=1900679097]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+theme = ExtResource("3_theme")
+theme_type_variation = &"WoodSign"
+
+[node name="IconCenter" type="CenterContainer" parent="Margin/VBox/TopRow/IconPanel" unique_id=611945327]
+layout_mode = 2
+
+[node name="SlotItem" parent="Margin/VBox/TopRow/IconPanel/IconCenter" unique_id=321184235 instance=ExtResource("2_item")]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+
+[node name="NameFrame" type="PanelContainer" parent="Margin/VBox/TopRow" unique_id=1303065437]
+custom_minimum_size = Vector2(18, 84)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_name_frame")
+
+[node name="CenterContainer" type="CenterContainer" parent="Margin/VBox/TopRow/NameFrame" unique_id=837018929]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="Margin/VBox/TopRow/NameFrame/CenterContainer" unique_id=1675366196]
+custom_minimum_size = Vector2(14, 82)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.12, 0.06, 0.02, 1)
+theme_override_constants/line_spacing = -4
+theme_override_constants/paragraph_spacing = 0
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 1
+clip_text = true
+
+[node name="PriceRow" parent="Margin/VBox" unique_id=96748965 instance=ExtResource("4_money")]
+layout_mode = 2
+
+[node name="ReputationBadge" parent="." unique_id=1211449630 instance=ExtResource("5_badge")]
+visible = true
+layout_mode = 1
+offset_left = 27.0
+offset_top = 10.0
+offset_right = 37.0
+offset_bottom = 20.0
+
+[node name="DeleteButton" type="Button" parent="." unique_id=784424460]
+layout_mode = 1
+offset_right = 16.0
+offset_bottom = 16.0
+tooltip_text = "清空该菜品栏"
+theme_type_variation = &"DeleteButton"
+theme_override_colors/font_color = Color(0.7, 0.08, 0.05, 1)
+theme_override_font_sizes/font_size = 11

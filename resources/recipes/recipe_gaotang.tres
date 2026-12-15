@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3 uid="uid://bb24wbu7mvv2g"]
+
+[ext_resource type="Script" uid="uid://b2uxbuj7t4kad" path="res://resources/recipes/recipe_ingredient.gd" id="1_ing"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://scripts/item_data.gd" id="2_item"]
+[ext_resource type="Resource" path="res://resources/food_material/zhutonggu.tres" id="3_zhutonggu"]
+[ext_resource type="Resource" path="res://resources/food_material/jirou.tres" id="4_jirou"]
+[ext_resource type="Resource" uid="uid://b8rfgdx31byvu" path="res://resources/food_material/cong.tres" id="5_cong"]
+[ext_resource type="Resource" uid="uid://dq31ulxurnkff" path="res://resources/food_material/jiang.tres" id="6_jiang"]
+[ext_resource type="Resource" uid="uid://dl4q4ogsx2vo7" path="res://resources/food_material/shui.tres" id="7_shui"]
+[ext_resource type="Resource" uid="uid://bteokv81cvhmt" path="res://resources/food_material/chaihuo.tres" id="8_chaihuo"]
+[ext_resource type="Resource" uid="uid://b1716yulp5k28" path="res://resources/food_material/gaotang.tres" id="9_gaotang"]
+[ext_resource type="Script" uid="uid://cpjli1vavc6ms" path="res://resources/recipes/recipe_data.gd" id="10_recipe"]
+
+[sub_resource type="Resource" id="Ingredient_zhutonggu"]
+script = ExtResource("1_ing")
+options = Array[ExtResource("2_item")]([ExtResource("3_zhutonggu")])
+
+[sub_resource type="Resource" id="Ingredient_jirou"]
+script = ExtResource("1_ing")
+options = Array[ExtResource("2_item")]([ExtResource("4_jirou")])
+count = 2
+
+[sub_resource type="Resource" id="Ingredient_cong"]
+script = ExtResource("1_ing")
+options = Array[ExtResource("2_item")]([ExtResource("5_cong")])
+
+[sub_resource type="Resource" id="Ingredient_jiang"]
+script = ExtResource("1_ing")
+options = Array[ExtResource("2_item")]([ExtResource("6_jiang")])
+
+[sub_resource type="Resource" id="Ingredient_shui"]
+script = ExtResource("1_ing")
+options = Array[ExtResource("2_item")]([ExtResource("7_shui")])
+count = 10
+
+[sub_resource type="Resource" id="Ingredient_chaihuo"]
+script = ExtResource("1_ing")
+options = Array[ExtResource("2_item")]([ExtResource("8_chaihuo")])
+
+[resource]
+script = ExtResource("10_recipe")
+recipeName = "高汤"
+description = "猪骨与鸡肉熬制的高汤，可作为后续菜品的原料。"
+encyclopedia = "暂空"
+method = "熬煮"
+tags = Array[String](["汤底"])
+equipment = "烧锅"
+cooking_tool = 2
+main = Array[ExtResource("1_ing")]([SubResource("Ingredient_zhutonggu"), SubResource("Ingredient_jirou"), SubResource("Ingredient_cong"), SubResource("Ingredient_jiang")])
+misc = Array[ExtResource("1_ing")]([SubResource("Ingredient_shui"), SubResource("Ingredient_chaihuo")])
+product = ExtResource("9_gaotang")
+knownByDefault = true

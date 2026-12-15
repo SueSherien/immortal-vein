@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/characters/player/player.gd" id="1_xwd5r"]
 [ext_resource type="Resource" path="res://scenes/characters/player/player_inventory.tres" id="2_3lbt3"]
-[ext_resource type="PackedScene" path="res://scenes/characters/visual/character_visual.tscn" id="3_18cy4"]
+[ext_resource type="PackedScene" path="res://scenes/characters/BaseCharacter/VisualRoot.tscn" id="3_18cy4"]
 [ext_resource type="PackedScene" path="res://scenes/characters/core/character_motor.tscn" id="4_motor"]
 [ext_resource type="PackedScene" path="res://scenes/characters/core/character_state_machine.tscn" id="5_state_machine"]
 [ext_resource type="Script" path="res://scenes/characters/player/player_input_source.gd" id="6_input"]
@@ -20,17 +20,17 @@ playerInventory = ExtResource("2_3lbt3")
 rotation = 1.5707964
 shape = SubResource("CapsuleShape2D_t61fv")
 
-[node name="CharacterVisual" type="Node2D" parent="." unique_id=523870545 instance=ExtResource("3_18cy4")]
+[node name="VisualRoot" type="Node2D" parent="." unique_id=523870545 instance=ExtResource("3_18cy4")]
 
-[node name="HeldDish0" type="Sprite2D" parent="CharacterVisual"]
+[node name="HeldDish0" type="Sprite2D" parent="VisualRoot"]
 visible = false
-z_index = 50
+z_index = 0
 position = Vector2(-11, -36)
 scale = Vector2(0.8, 0.8)
 
-[node name="HeldDish1" type="Sprite2D" parent="CharacterVisual"]
+[node name="HeldDish1" type="Sprite2D" parent="VisualRoot"]
 visible = false
-z_index = 50
+z_index = 0
 position = Vector2(7, -36)
 scale = Vector2(0.8, 0.8)
 

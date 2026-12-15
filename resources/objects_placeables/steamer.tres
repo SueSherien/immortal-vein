@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PlaceableData" format=3 uid="uid://b5bkvtff422xr"]
+
+[ext_resource type="Texture2D" uid="uid://bbqymbtov0ndq" path="res://assets/objects/facility_hci_kitchen.png" id="1_t3oyi"]
+[ext_resource type="PackedScene" uid="uid://i20nndu4740q" path="res://scenes/objects/equipment/kitchen/steamer.tscn" id="2_jh3l5"]
+[ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="3_telxf"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="4_d04ll"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_t3oyi"]
+atlas = ExtResource("1_t3oyi")
+region = Rect2(0, 80, 96, 80)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ba51a"]
+atlas = ExtResource("1_t3oyi")
+region = Rect2(96, 80, 96, 80)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0k0b2"]
+atlas = ExtResource("4_d04ll")
+region = Rect2(160, 48, 96, 48)
+
+[resource]
+script = ExtResource("3_telxf")
+scene = ExtResource("2_jh3l5")
+requiredZone = 1
+cooking_tool = 2
+footprint = Vector2i(4, 2)
+mirroredTexture = SubResource("AtlasTexture_ba51a")
+shadowTexture = SubResource("AtlasTexture_0k0b2")
+mirrorable = true
+itemId = 111
+itemName = "烧锅"
+itemTexture = SubResource("AtlasTexture_t3oyi")

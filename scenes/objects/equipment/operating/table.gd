@@ -17,13 +17,17 @@ func _ready() -> void:
 	for i in range(slotCount):
 		var sprite := Sprite2D.new()
 		sprite.visible = false
-		sprite.z_index = 25
+		# 菜品随桌子一起参与 Y-Sort，不能用 z_index 抢到角色前面。
+		sprite.z_index = 0
 		add_child(sprite)
 		_dish_sprites.append(sprite)
 
 	_bubble = ORDER_DIALOG_SCENE.instantiate() as OrderDialog
 	_bubble.name = "OrderDialog"
 	_bubble.position = _bubble_anchor()
+	# 点餐气泡始终在最上层，不参与桌椅/角色的层级排序。
+	_bubble.z_as_relative = false
+	_bubble.z_index = WorldSort.OVERLAY_Z + 5
 	add_child(_bubble)
 
 func _bubble_anchor() -> Vector2:

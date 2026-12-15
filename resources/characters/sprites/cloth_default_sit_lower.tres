@@ -1,0 +1,54 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://bk5o6awsp01ac"]
+
+[ext_resource type="Texture2D" uid="uid://dqng7c2vdjx0d" path="res://assets/characters/char_human_womanbody_sit_0.png" id="1_r8v5h"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s4atq"]
+atlas = ExtResource("1_r8v5h")
+region = Rect2(128, 128, 32, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jt1cu"]
+atlas = ExtResource("1_r8v5h")
+region = Rect2(128, 64, 32, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wrobo"]
+atlas = ExtResource("1_r8v5h")
+region = Rect2(128, 192, 32, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hfnd1"]
+atlas = ExtResource("1_r8v5h")
+region = Rect2(128, 0, 32, 64)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s4atq")
+}],
+"loop": false,
+"name": &"sit_lower_ne",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jt1cu")
+}],
+"loop": false,
+"name": &"sit_lower_nw",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wrobo")
+}],
+"loop": false,
+"name": &"sit_lower_se",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hfnd1")
+}],
+"loop": false,
+"name": &"sit_lower_sw",
+"speed": 1.0
+}]

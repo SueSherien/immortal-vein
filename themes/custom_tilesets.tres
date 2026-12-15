@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://gy6t70jhfa2u" path="res://assets/tilesets/operating_tile.png" id="6_yoj2l"]
 [ext_resource type="Texture2D" uid="uid://b4buxrd64x5r4" path="res://assets/tilesets/kitchen_tile.png" id="7_344d2"]
 [ext_resource type="Texture2D" uid="uid://7e348krc12ps" path="res://assets/tilesets/tile_ground_stone1.png" id="8_stone"]
+[ext_resource type="Texture2D" uid="uid://w4dc0at0ggd1" path="res://assets/tilesets/tile_ground_earth1.png" id="9_l62al"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ek2m3"]
 texture = ExtResource("1_cmtm7")
@@ -763,6 +764,88 @@ texture_region_size = Vector2i(32, 16)
 2:3/0/terrains_peering_bit/top_corner = 7
 3:3/0 = 0
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xoe0w"]
+texture = ExtResource("9_l62al")
+texture_region_size = Vector2i(32, 16)
+0:0/0 = 0
+0:0/0/terrain_set = 0
+0:0/0/terrain = 8
+0:0/0/terrains_peering_bit/right_corner = 8
+0:0/0/terrains_peering_bit/bottom_corner = 8
+0:0/0/terrains_peering_bit/top_corner = 8
+1:0/0 = 0
+1:0/0/terrain_set = 0
+1:0/0/terrain = 8
+1:0/0/terrains_peering_bit/bottom_corner = 8
+1:0/0/terrains_peering_bit/left_corner = 8
+1:0/0/terrains_peering_bit/top_corner = 8
+2:0/0 = 0
+2:0/0/terrain_set = 0
+2:0/0/terrain = 8
+2:0/0/terrains_peering_bit/right_corner = 8
+2:0/0/terrains_peering_bit/left_corner = 8
+2:0/0/terrains_peering_bit/top_corner = 8
+3:0/0 = 0
+3:0/0/terrain_set = 0
+3:0/0/terrain = 8
+3:0/0/terrains_peering_bit/right_corner = 8
+3:0/0/terrains_peering_bit/bottom_corner = 8
+3:0/0/terrains_peering_bit/left_corner = 8
+0:1/0 = 0
+0:1/0/terrain_set = 0
+0:1/0/terrain = 8
+0:1/0/terrains_peering_bit/left_corner = 8
+0:1/0/terrains_peering_bit/top_corner = 8
+1:1/0 = 0
+1:1/0/terrain_set = 0
+1:1/0/terrain = 8
+1:1/0/terrains_peering_bit/right_corner = 8
+1:1/0/terrains_peering_bit/top_corner = 8
+2:1/0 = 0
+2:1/0/terrain_set = 0
+2:1/0/terrain = 8
+2:1/0/terrains_peering_bit/bottom_corner = 8
+2:1/0/terrains_peering_bit/left_corner = 8
+3:1/0 = 0
+3:1/0/terrain_set = 0
+3:1/0/terrain = 8
+3:1/0/terrains_peering_bit/right_corner = 8
+3:1/0/terrains_peering_bit/bottom_corner = 8
+0:2/0 = 0
+0:2/0/terrain_set = 0
+0:2/0/terrain = 8
+0:2/0/terrains_peering_bit/top_corner = 8
+1:2/0 = 0
+1:2/0/terrain_set = 0
+1:2/0/terrain = 8
+1:2/0/terrains_peering_bit/bottom_corner = 8
+2:2/0 = 0
+2:2/0/terrain_set = 0
+2:2/0/terrain = 8
+2:2/0/terrains_peering_bit/left_corner = 8
+3:2/0 = 0
+3:2/0/terrain_set = 0
+3:2/0/terrain = 8
+3:2/0/terrains_peering_bit/right_corner = 8
+0:3/0 = 0
+0:3/0/terrain_set = 0
+0:3/0/terrain = 8
+0:3/0/terrains_peering_bit/right_corner = 8
+0:3/0/terrains_peering_bit/left_corner = 8
+1:3/0 = 0
+1:3/0/terrain_set = 0
+1:3/0/terrain = 8
+1:3/0/terrains_peering_bit/bottom_corner = 8
+1:3/0/terrains_peering_bit/top_corner = 8
+2:3/0 = 0
+2:3/0/terrain_set = 0
+2:3/0/terrain = 8
+2:3/0/terrains_peering_bit/right_corner = 8
+2:3/0/terrains_peering_bit/bottom_corner = 8
+2:3/0/terrains_peering_bit/left_corner = 8
+2:3/0/terrains_peering_bit/top_corner = 8
+3:3/0 = 0
+
 [resource]
 tile_shape = 1
 tile_size = Vector2i(32, 16)
@@ -783,6 +866,8 @@ terrain_set_0/terrain_6/name = "OperatingZone"
 terrain_set_0/terrain_6/color = Color(0.25, 0.5, 0.40625, 1)
 terrain_set_0/terrain_7/name = "InsidegroundStone"
 terrain_set_0/terrain_7/color = Color(0.45, 0.45, 0.5, 1)
+terrain_set_0/terrain_8/name = "InsideGroundEarth"
+terrain_set_0/terrain_8/color = Color(0.25, 0.40625, 0.5, 1)
 custom_data_layer_0/name = "ground_type"
 custom_data_layer_0/type = 4
 sources/0 = SubResource("TileSetAtlasSource_ek2m3")
@@ -793,3 +878,4 @@ sources/4 = SubResource("TileSetAtlasSource_r30ru")
 sources/5 = SubResource("TileSetAtlasSource_6gtsf")
 sources/6 = SubResource("TileSetAtlasSource_iflah")
 sources/7 = SubResource("TileSetAtlasSource_stone")
+sources/8 = SubResource("TileSetAtlasSource_xoe0w")

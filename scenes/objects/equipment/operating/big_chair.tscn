@@ -11,3 +11,15 @@ region = Rect2(0, 224, 64, 48)
 [node name="Sprite" type="Sprite2D" parent="." unique_id=125531210]
 texture = SubResource("AtlasTexture_3nw2e")
 offset = Vector2(0, -20)
+
+[node name="Seat" type="Marker2D" parent="."]
+position = Vector2(-12, -6)
+
+[node name="Seat1" type="Marker2D" parent="."]
+position = Vector2(12, -6)
+
+[node name="SeatMirrored" type="Marker2D" parent="."]
+position = Vector2(12, -6)
+
+[node name="Seat1Mirrored" type="Marker2D" parent="."]
+position = Vector2(-12, -6)

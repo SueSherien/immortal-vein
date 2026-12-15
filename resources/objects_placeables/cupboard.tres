@@ -1,25 +1,31 @@
 [gd_resource type="Resource" script_class="PlaceableData" format=3 uid="uid://cxfxtbg7awb7m"]
 
+[ext_resource type="Texture2D" uid="uid://byrloxj1n5ipj" path="res://assets/objects/CStest.png" id="1_7o6sr"]
 [ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
-[ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="2_tex"]
 [ext_resource type="PackedScene" uid="uid://b6k38cnuqc1ju" path="res://scenes/objects/equipment/kitchen/cupboard.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="4_4140s"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
-atlas = ExtResource("2_tex")
-region = Rect2(16, 0, 48, 112)
+[sub_resource type="AtlasTexture" id="AtlasTexture_4140s"]
+atlas = ExtResource("1_7o6sr")
+region = Rect2(112, 16, 48, 112)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_smu5m"]
-atlas = ExtResource("2_tex")
-region = Rect2(64, 0, 48, 112)
+[sub_resource type="AtlasTexture" id="AtlasTexture_0akmw"]
+atlas = ExtResource("1_7o6sr")
+region = Rect2(160, 16, 48, 112)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_t3svc"]
+atlas = ExtResource("4_4140s")
+region = Rect2(0, 0, 48, 32)
 
 [resource]
 script = ExtResource("1_data")
 scene = ExtResource("3_scene")
-requiredZone = 1
+category = 2
 footprint = Vector2i(2, 1)
-mirroredTexture = SubResource("AtlasTexture_smu5m")
+mirroredTexture = SubResource("AtlasTexture_0akmw")
+shadowTexture = SubResource("AtlasTexture_t3svc")
 storageType = "Storage Cabinet"
 storageCapacity = 40
 itemId = 102
 itemName = "储物柜"
-itemTexture = SubResource("AtlasTexture_icon")
+itemTexture = SubResource("AtlasTexture_4140s")

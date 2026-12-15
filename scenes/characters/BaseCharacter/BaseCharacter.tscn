@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://oqqty70o277q"]
+
+[ext_resource type="Script" uid="uid://cb6ap3uqmf5ig" path="res://scenes/characters/BaseCharacter/base_character.gd" id="1_base"]
+[ext_resource type="PackedScene" uid="uid://emwi1ty0168s" path="res://scenes/characters/BaseCharacter/VisualRoot.tscn" id="2_visual"]
+[ext_resource type="PackedScene" path="res://scenes/characters/core/character_motor.tscn" id="3_motor"]
+[ext_resource type="PackedScene" path="res://scenes/characters/core/character_state_machine.tscn" id="4_state_machine"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_base"]
+radius = 8.0
+height = 22.0
+
+[node name="BaseCharacter" type="CharacterBody2D" unique_id=994125028]
+y_sort_enabled = true
+script = ExtResource("1_base")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1876145905]
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_base")
+
+[node name="VisualRoot" parent="." unique_id=566240393 instance=ExtResource("2_visual")]
+
+[node name="HeldItemRoot" type="Node2D" parent="VisualRoot" unique_id=1565652181]
+
+[node name="CharacterMotor" parent="." unique_id=1271178103 instance=ExtResource("3_motor")]
+
+[node name="CharacterStateMachine" parent="." unique_id=1882859958 instance=ExtResource("4_state_machine")]

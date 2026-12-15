@@ -2,6 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://bpc5l2iswpn4o" path="res://themes/game_ui_theme.tres" id="1_16ccc"]
 [ext_resource type="Script" uid="uid://b4bnecfxc0apw" path="res://ui/slots/slot_button.gd" id="2_gried"]
+[ext_resource type="PackedScene" path="res://ui/slots/reputation_badge.tscn" id="3_badge"]
 
 [node name="SlotButtonControl" type="Button" unique_id=1564156477]
 custom_minimum_size = Vector2(36, 36)
@@ -39,5 +40,16 @@ offset_right = 16.0
 offset_bottom = 16.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="ReputationBadge" parent="SlotBackGround" instance=ExtResource("3_badge")]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -11.0
+offset_top = 1.0
+offset_right = -1.0
+offset_bottom = 11.0
+grow_horizontal = 0
 
 [connection signal="gui_input" from="." to="." method="_on_gui_input"]

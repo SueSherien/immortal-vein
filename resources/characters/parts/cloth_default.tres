@@ -1,16 +1,23 @@
 [gd_resource type="Resource" script_class="CharacterPartData" format=3 uid="uid://duhk45ijt3tib"]
 
 [ext_resource type="Script" uid="uid://b6r16m43rcduw" path="res://resources/characters/character_part_data.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://d1tw1p6btionw" path="res://assets/characters/cloth_human_suit_idle_0.png" id="2_idle"]
-[ext_resource type="Texture2D" uid="uid://bdcyud5nnasjq" path="res://assets/characters/char_human_body_walk_0.png" id="3_walk"]
-[ext_resource type="Texture2D" uid="uid://chqgpymdlyxup" path="res://assets/characters/char_human_body_sit_0.png" id="4_sit"]
+[ext_resource type="Texture2D" uid="uid://bdcyud5nnasjq" path="res://assets/characters/char_human_womanbody_idlewalk_0.png" id="2_stand"]
+[ext_resource type="Texture2D" uid="uid://dqng7c2vdjx0d" path="res://assets/characters/char_human_womanbody_sit_0.png" id="3_sit"]
+[ext_resource type="SpriteFrames" uid="uid://drmowi6ex1eu4" path="res://resources/characters/sprites/cloth_default_stand.tres" id="4_stand_frames"]
+[ext_resource type="SpriteFrames" uid="uid://h8v2g7e5mibu" path="res://resources/characters/sprites/cloth_default_sit_upper.tres" id="5_sit_upper"]
+[ext_resource type="SpriteFrames" uid="uid://bk5o6awsp01ac" path="res://resources/characters/sprites/cloth_default_sit_lower.tres" id="6_sit_lower"]
 
 [resource]
 script = ExtResource("1_script")
 part_id = &"cloth_default"
-display_name = "默认衣服"
+display_name = "榛樿琛ｆ湇"
 slot = 3
-idle_texture = ExtResource("2_idle")
-walk_texture = ExtResource("3_walk")
-sit_texture = ExtResource("4_sit")
-z_index = 10
+stand_texture = ExtResource("2_stand")
+stand_columns = 7
+stand_rows = 8
+sit_texture = ExtResource("3_sit")
+sit_columns = 5
+sit_rows = 4
+sprite_frames = ExtResource("4_stand_frames")
+sit_upper_frames = ExtResource("5_sit_upper")
+sit_lower_frames = ExtResource("6_sit_lower")

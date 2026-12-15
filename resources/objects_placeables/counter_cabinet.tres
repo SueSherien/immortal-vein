@@ -3,6 +3,7 @@
 [ext_resource type="Texture2D" uid="uid://qke6l5yl2h3y" path="res://assets/objects/facility_hci_furniture.png" id="1_7jjak"]
 [ext_resource type="PackedScene" path="res://scenes/objects/equipment/operating/counter_cabinet.tscn" id="2_rcjxb"]
 [ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="3_oardn"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="4_rcjxb"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
 atlas = ExtResource("1_7jjak")
@@ -11,6 +12,10 @@ region = Rect2(112, 112, 80, 128)
 [sub_resource type="AtlasTexture" id="AtlasTexture_0vxqc"]
 atlas = ExtResource("1_7jjak")
 region = Rect2(192, 112, 80, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oardn"]
+atlas = ExtResource("4_rcjxb")
+region = Rect2(160, 0, 80, 48)
 
 [resource]
 script = ExtResource("3_oardn")
@@ -21,6 +26,7 @@ role = 4
 footprint = Vector2i(4, 1)
 maxPlacements = 1
 mirroredTexture = SubResource("AtlasTexture_0vxqc")
+shadowTexture = SubResource("AtlasTexture_oardn")
 storageType = "Counter Cabinet"
 storageCapacity = 40
 itemId = 103

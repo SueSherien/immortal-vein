@@ -6,4 +6,5 @@ extends RefCounted
 var actor: Node = null
 var body: CharacterBody2D = null
 var motor: CharacterMotor = null
-var visual: CharacterVisual = null
+# 角色视觉控制器（VisualRoot 根节点上的 CharacterAnimator）
+var visual: CharacterAnimator = null

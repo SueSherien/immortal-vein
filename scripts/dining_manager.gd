@@ -12,6 +12,9 @@ signal table_order_changed(table_key: String)
 signal orders_changed
 signal party_spawn_requested(table_key: String)
 signal party_despawn_requested(table_key: String, immediate: bool)
+signal table_eating_started(table_key: String)
+# 用餐结束结算：只包含实际已上的菜，未来接钱包 / 声望使用。
+signal table_settled(table_key: String, summary: Dictionary)
 
 enum TableState {
 	FREE,
@@ -23,6 +26,8 @@ enum TableState {
 
 const MAX_ORDERS_PER_TABLE: int = 8
 const EAT_SECONDS: float = 60.0
+# 点完菜后的等待上限：超时后没上的菜取消；上过一部分则强制开始用餐。
+const WAIT_SECONDS: float = 60.0
 const SPAWN_INTERVAL: float = 2.0
 const MAX_ACTIVE_PARTIES: int = 10
 const DISH_DIR: String = "res://resources/dishes"
@@ -31,7 +36,6 @@ const TABLE_STEMS: Array[String] = ["甲", "乙", "丙", "丁", "戊", "己", "�
 var _tables: Dictionary = {}   # table_key -> info
 var _dishes: Array[DishData] = []
 var _spawn_cooldown: float = 0.0
-var _debug_stock_seeded: bool = false
 
 func _ready() -> void:
 	_load_dishes()
@@ -42,7 +46,8 @@ func _process(delta: float) -> void:
 	if not BusinessManager.is_open:
 		return
 
-	# 用餐计时属于全局时间，无论在主地图还是客栈都会推进。
+	# 用餐 / 等菜计时属于全局时间，无论在主地图还是客栈都会推进。
+	_tick_waiting(delta)
 	_tick_eating(delta)
 
 	# 新客人只在实际存在客栈场景时生成；没有客栈场景时没有可生成的 NPC。
@@ -80,9 +85,6 @@ func _on_business_state_changed(is_open: bool) -> void:
 	refresh_tables()
 	if is_open:
 		_spawn_cooldown = 0.8
-		if not _debug_stock_seeded:
-			_debug_stock_seeded = true
-			_debug_seed_counter_stock()
 	else:
 		_stop_all_parties()
 
@@ -103,6 +105,11 @@ func _stop_all_parties() -> void:
 			info["orders"] = served_orders
 			info["dirty_bowls"] = false
 			info["eating_left"] = 0.0
+			info["wait_left"] = 0.0
+			var summary := _build_settlement(info)
+			info["settlement"] = summary
+			if not (summary.get("dishes", []) as Array).is_empty():
+				table_settled.emit(key, summary)
 			_clear_party(info)
 			_set_state(info, TableState.DIRTY)
 			table_order_changed.emit(key)
@@ -110,7 +117,9 @@ func _stop_all_parties() -> void:
 			_clear_party(info)
 			info["orders"] = []
 			info["eating_left"] = 0.0
+			info["wait_left"] = 0.0
 			info["dirty_bowls"] = false
+			info["settlement"] = {}
 			_set_state(info, TableState.FREE)
 		if had_party:
 			# 不原地消失：让食客沿路径走回生成点再 despawn。
@@ -124,10 +133,43 @@ func _has_valid_party(info: Dictionary) -> bool:
 			return true
 	return false
 
-# 一张桌子的客人数量 = 已放的椅子数量（最多 8 个订单）
-func get_party_size(info: Dictionary) -> int:
+# 把椅子展开成座位：一把大椅子可以提供 2 个座位。
+# 先给每把椅子分配第 1 个座位，再分配第 2 个，避免两个人先挤在同一把大椅子上。
+func get_seat_slots(info: Dictionary) -> Array:
 	var chairs: Array = info.get("chairs", [])
-	return mini(chairs.size(), MAX_ORDERS_PER_TABLE)
+	var max_count := 1
+	for chair_anchor in chairs:
+		var data := InnManager.get_placeable(int(InnManager.objects.get(chair_anchor, 0)))
+		if data != null:
+			max_count = maxi(max_count, data.get_seat_count())
+	var slots: Array = []
+	for seat_index in range(max_count):
+		for chair_anchor in chairs:
+			var data := InnManager.get_placeable(int(InnManager.objects.get(chair_anchor, 0)))
+			var count := data.get_seat_count() if data != null else 1
+			if seat_index >= count:
+				continue
+			slots.append({"chair": chair_anchor, "seat": seat_index})
+			if slots.size() >= MAX_ORDERS_PER_TABLE:
+				return slots
+	return slots
+
+# 一张桌子的客人数量 = 座位总数（大椅子算 2 个座位）。
+# maxSeats 用于把人数限制在桌子实际能摆下/能显示菜品的范围内。
+func get_party_size(info: Dictionary) -> int:
+	var total := mini(get_seat_slots(info).size(), MAX_ORDERS_PER_TABLE)
+	var data: PlaceableData = info.get("data")
+	if data != null and data.maxSeats > 0:
+		total = mini(total, data.maxSeats)
+	return total
+
+# 实际会入座/点菜的人数：不能超过今日菜单里的不同菜品数量（同桌不点重复菜）。
+func get_order_party_size(info: Dictionary) -> int:
+	var seats := get_party_size(info)
+	var menu_count := MenuManager.get_today_recipes().size()
+	if menu_count <= 0:
+		return 0
+	return mini(seats, menu_count)
 
 func get_table_capacity(data: PlaceableData) -> int:
 	if data == null:
@@ -141,27 +183,12 @@ func reset_runtime_parties() -> void:
 		_clear_party(info)
 		info["orders"] = []
 		info["eating_left"] = 0.0
+		info["wait_left"] = 0.0
+		info["settlement"] = {}
 		if int(info["state"]) != TableState.DIRTY:
 			_set_state(info, TableState.FREE)
 	tables_changed.emit()
 	orders_changed.emit()
-
-# 第一次营业时给柜台补一点菜，方便直接验证整条循环。
-# 正常玩法下这些菜应由玩家从灶台做好后放进柜台。
-func _debug_seed_counter_stock() -> void:
-	var inventory := InnManager.get_counter_inventory()
-	if inventory == null or _dishes.is_empty():
-		return
-	var has_any := false
-	for slot in inventory.slots:
-		if slot != null and not slot.isEmpty():
-			has_any = true
-			break
-	if has_any:
-		return
-	for i in range(8):
-		inventory.addItem(_dishes[i % _dishes.size()], 1, inventory.slots.size())
-	print("DiningManager: 已向柜台补充 %d 道菜（调试用）" % 8)
 
 # ==================== 注册 / 临时ID ====================
 func refresh_tables() -> void:
@@ -175,9 +202,13 @@ func refresh_tables() -> void:
 			continue
 		var chairs: Array = InnManager.table_chairs.get(anchor, [])
 		var capacity := maxi(2, data.tableCapacity)
-		if chairs.size() < 2 or chairs.size() > capacity:
+		if chairs.size() < 2:
 			continue
-		if not _table_in_operating_zone(anchor, data, chairs):
+		# 旧存档可能放了超过 2 把椅子；只让前 capacity 把参与就餐，避免整张桌子失效。
+		var dining_chairs: Array = chairs
+		if dining_chairs.size() > capacity:
+			dining_chairs = dining_chairs.slice(0, capacity)
+		if not _table_in_operating_zone(anchor, data, dining_chairs):
 			continue
 		candidates.append(anchor)
 
@@ -195,6 +226,9 @@ func refresh_tables() -> void:
 		var key := _anchor_key(anchor)
 		var data := InnManager.get_placeable(int(InnManager.objects[anchor]))
 		var chairs: Array = (InnManager.table_chairs.get(anchor, []) as Array).duplicate()
+		var capacity := maxi(2, data.tableCapacity)
+		if chairs.size() > capacity:
+			chairs = chairs.slice(0, capacity)
 		var temp_id := TABLE_STEMS[i] if i < TABLE_STEMS.size() else "T%d" % (i + 1)
 		var info := {
 			"key": key,
@@ -230,6 +264,7 @@ func refresh_tables() -> void:
 	_tables = new_tables
 	tables_changed.emit()
 
+# 餐桌是否属于经营区：桌子和所有参与就餐的椅子完整占地都必须在经营区内。
 func _table_in_operating_zone(anchor: Vector2i, data: PlaceableData, chairs: Array) -> bool:
 	for cell in data.footprint_cells_mirrored(anchor, InnManager.is_object_mirrored(anchor)):
 		if InnManager.zone_at(cell) != InnManager.Zone.OPERATING:
@@ -312,6 +347,9 @@ func get_outstanding_orders() -> Array:
 
 # ==================== 订单 / 用餐 ====================
 func _try_request_party() -> void:
+	# 今日菜单为空时不刷食客。
+	if MenuManager.get_today_recipes().is_empty():
+		return
 	var active_count := 0
 	for info in _tables.values():
 		var state := int(info["state"])
@@ -331,6 +369,8 @@ func _try_request_party() -> void:
 		info["orders"] = []
 		info["seated"] = 0
 		info["eating_left"] = 0.0
+		info["wait_left"] = 0.0
+		info["settlement"] = {}
 		_set_state(info, TableState.RESERVED)
 		party_spawn_requested.emit(String(info["key"]))
 		return
@@ -343,6 +383,8 @@ func register_party(anchor: Vector2i, actors: Array, profiles: Array = []) -> vo
 	info["party_profiles"] = profiles
 	info["seated"] = 0
 	info["orders"] = []
+	info["wait_left"] = 0.0
+	info["settlement"] = {}
 	_set_state(info, TableState.RESERVED)
 
 # 重新进入客栈时恢复已经坐下/用餐的食客，不重置订单和用餐计时。
@@ -388,6 +430,8 @@ func abort_spawn(anchor: Vector2i) -> void:
 	_clear_party(info)
 	info["orders"] = []
 	info["seated"] = 0
+	info["wait_left"] = 0.0
+	info["settlement"] = {}
 	_set_state(info, TableState.FREE)
 
 func diner_seated(anchor: Vector2i) -> void:
@@ -397,7 +441,10 @@ func diner_seated(anchor: Vector2i) -> void:
 	if int(info["state"]) == TableState.DIRTY or int(info["state"]) == TableState.FREE:
 		return
 	info["seated"] = int(info.get("seated", 0)) + 1
-	if (info.get("orders", []) as Array).is_empty() and int(info["seated"]) >= get_party_size(info):
+	var order_size := get_order_party_size(info)
+	if order_size <= 0:
+		return
+	if (info.get("orders", []) as Array).is_empty() and int(info["seated"]) >= order_size:
 		_generate_orders(info)
 		_set_state(info, TableState.IN_USE)
 		table_order_changed.emit(String(info["key"]))
@@ -405,19 +452,33 @@ func diner_seated(anchor: Vector2i) -> void:
 
 func _generate_orders(info: Dictionary) -> void:
 	var orders: Array = []
-	var chairs: Array = info.get("chairs", [])
-	var count := get_party_size(info)
+	var slots := get_seat_slots(info)
+	var recipes := MenuManager.get_today_recipes()
+	if recipes.is_empty():
+		return
+	var pool: Array = recipes.duplicate()
+	pool.shuffle()
+	var count := mini(get_order_party_size(info), pool.size())
 	for i in range(count):
-		var dish := get_random_dish()
+		var recipe: RecipeData = pool[i]
+		if recipe == null or recipe.product == null:
+			continue
+		var dish := recipe.product as DishData
 		if dish == null:
 			continue
+		var slot: Dictionary = slots[i] if i < slots.size() else {"chair": Vector2i.ZERO, "seat": 0}
 		orders.append({
 			"index": i,
-			"chair": chairs[i] if i < chairs.size() else Vector2i.ZERO,
+			"chair": slot["chair"],
+			"seat": slot["seat"],
 			"dish": dish,
+			"recipe": recipe,
+			"price": recipe.get_unit_price(),
 			"served": false,
 		})
 	info["orders"] = orders
+	info["wait_left"] = WAIT_SECONDS if not orders.is_empty() else 0.0
+	info["settlement"] = {}
 
 # 返回本次实际上菜的结果：[{order_index, dish}]
 func serve_dishes(anchor: Vector2i, dishes: Array) -> Array:
@@ -451,11 +512,68 @@ func serve_dishes(anchor: Vector2i, dishes: Array) -> Array:
 			all_served = false
 			break
 	if all_served:
-		info["eating_left"] = EAT_SECONDS
-		_set_state(info, TableState.EATING)
+		_start_eating(info)
 	table_order_changed.emit(String(info["key"]))
 	orders_changed.emit()
 	return results
+
+# 点完菜后等 60 秒。全部上齐则直接开始用餐；超时则取消未上的菜，
+# 已上过一部分就强制开始用餐（只结算已上的菜）。
+func _tick_waiting(delta: float) -> void:
+	for info in _tables.values():
+		if int(info.get("state", -1)) != TableState.IN_USE:
+			continue
+		var orders: Array = info.get("orders", [])
+		if orders.is_empty():
+			continue
+		var served := 0
+		for order in orders:
+			if bool(order.get("served", false)):
+				served += 1
+		if served >= orders.size():
+			_start_eating(info)
+			continue
+		var left := float(info.get("wait_left", WAIT_SECONDS)) - delta
+		info["wait_left"] = left
+		if left <= 0.0:
+			_on_wait_timeout(info)
+
+func _on_wait_timeout(info: Dictionary) -> void:
+	var orders: Array = info.get("orders", [])
+	var served_orders: Array = []
+	for order in orders:
+		if bool(order.get("served", false)):
+			served_orders.append(order)
+	info["wait_left"] = 0.0
+	if served_orders.is_empty():
+		# 一道菜都没上：客人直接离场，不产生脏桌。
+		info["orders"] = []
+		info["eating_left"] = 0.0
+		info["dirty_bowls"] = false
+		info["settlement"] = {}
+		_clear_party(info)
+		_set_state(info, TableState.FREE)
+		party_despawn_requested.emit(String(info["key"]), false)
+		table_order_changed.emit(String(info["key"]))
+		orders_changed.emit()
+		return
+	# 只保留已上的菜，强制开始用餐。
+	info["orders"] = served_orders
+	_start_eating(info)
+
+func _start_eating(info: Dictionary) -> void:
+	if int(info.get("state", -1)) == TableState.EATING:
+		return
+	info["wait_left"] = 0.0
+	info["eating_left"] = EAT_SECONDS
+	_set_state(info, TableState.EATING)
+	table_eating_started.emit(String(info["key"]))
+	table_order_changed.emit(String(info["key"]))
+	orders_changed.emit()
+
+func get_wait_left(anchor: Vector2i) -> float:
+	var info := get_table_by_anchor(anchor)
+	return maxf(0.0, float(info.get("wait_left", 0.0)))
 
 func _tick_eating(delta: float) -> void:
 	for info in _tables.values():
@@ -468,11 +586,37 @@ func _tick_eating(delta: float) -> void:
 
 func _finish_eating(info: Dictionary) -> void:
 	info["eating_left"] = 0.0
+	info["wait_left"] = 0.0
 	info["dirty_bowls"] = true
+	var summary := _build_settlement(info)
+	info["settlement"] = summary
 	_set_state(info, TableState.DIRTY)
 	table_order_changed.emit(String(info["key"]))
 	orders_changed.emit()
+	table_settled.emit(String(info["key"]), summary)
 	party_despawn_requested.emit(String(info["key"]), false)
+
+# 结算只统计 served = true 的订单：未上的菜不计钱也不计声望。
+func _build_settlement(info: Dictionary) -> Dictionary:
+	var dishes: Array = []
+	var total_price := 0
+	var total_reputation := 0
+	for order in info.get("orders", []):
+		if not bool(order.get("served", false)):
+			continue
+		var dish: DishData = order.get("dish")
+		if dish != null:
+			dishes.append(dish)
+		total_price += int(order.get("price", 0))
+		var recipe: RecipeData = order.get("recipe")
+		if recipe != null:
+			total_reputation += maxi(0, recipe.reputation)
+	return {
+		"table_key": String(info.get("key", "")),
+		"dishes": dishes,
+		"price": total_price,
+		"reputation": total_reputation,
+	}
 
 func clean_table(anchor: Vector2i) -> bool:
 	var info := get_table_by_anchor(anchor)
@@ -484,7 +628,9 @@ func clean_table(anchor: Vector2i) -> bool:
 	_clear_party(info)
 	info["seated"] = 0
 	info["eating_left"] = 0.0
+	info["wait_left"] = 0.0
 	info["dirty_bowls"] = false
+	info["settlement"] = {}
 	_set_state(info, TableState.FREE)
 	table_order_changed.emit(String(info["key"]))
 	orders_changed.emit()
@@ -537,21 +683,21 @@ func is_table_available(anchor: Vector2i) -> bool:
 # 判断点击/移动的对象是否属于脏桌（桌子或椅子）
 func is_dirty_object_at(cell: Vector2i) -> bool:
 	var table_anchor := table_anchor_for_object_cell(cell)
-	if table_anchor.x < 0:
+	if table_anchor == InnManager.INVALID_CELL:
 		return false
 	return is_table_dirty(table_anchor)
 
 func table_anchor_for_object_cell(cell: Vector2i) -> Vector2i:
 	var object_anchor := InnManager.object_anchor_at(cell)
-	if object_anchor.x < 0:
-		return Vector2i(-1, -1)
+	if object_anchor == InnManager.INVALID_CELL:
+		return InnManager.INVALID_CELL
 	var data := InnManager.get_placeable(int(InnManager.objects.get(object_anchor, 0)))
 	if InnManager.is_table(data):
 		return object_anchor
 	if InnManager.is_chair(data):
-		var table_anchor: Vector2i = InnManager.chair_tables.get(object_anchor, Vector2i(-1, -1))
+		var table_anchor: Vector2i = InnManager.chair_tables.get(object_anchor, InnManager.INVALID_CELL)
 		return table_anchor
-	return Vector2i(-1, -1)
+	return InnManager.INVALID_CELL
 
 # ==================== 柜台取菜 ====================
 func counter_has_dish(dish: DishData) -> bool:

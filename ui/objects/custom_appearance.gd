@@ -1,5 +1,5 @@
 # custom_appearance.gd
-# 衣柜自定义外观页面：四部件切换 + 实时预览。
+# 衣柜自定义外观页面：五部件切换（头/前发/后发/眼睛/服装）+ 实时预览。
 # 只修改玩家外观数据，不直接修改场景/贴图资源。
 class_name CustomAppearanceUi
 extends Control
@@ -8,20 +8,22 @@ signal closed
 
 const SLOT_LABELS: Dictionary = {
 	CharacterPartData.PartSlot.HEAD: "头部",
-	CharacterPartData.PartSlot.HAIR: "发型",
+	CharacterPartData.PartSlot.HAIR: "前发",
+	CharacterPartData.PartSlot.BACK_HAIR: "后发",
 	CharacterPartData.PartSlot.EYES: "眼睛",
-	CharacterPartData.PartSlot.CLOTH: "衣服",
+	CharacterPartData.PartSlot.SUIT: "服装",
 }
 const SLOT_ORDER: Array[int] = [
 	CharacterPartData.PartSlot.HEAD,
 	CharacterPartData.PartSlot.HAIR,
+	CharacterPartData.PartSlot.BACK_HAIR,
 	CharacterPartData.PartSlot.EYES,
-	CharacterPartData.PartSlot.CLOTH,
+	CharacterPartData.PartSlot.SUIT,
 ]
 const DIRECTIONS: Array[String] = ["s", "sw", "w", "nw", "n", "ne", "e", "se"]
 const PREVIEW_SCALE: float = 2.2
 
-@onready var _preview: CharacterVisual = $Center/Panel/Margin/VBox/Main/PreviewPanel/PreviewControl/CharacterVisual
+@onready var _preview: CharacterAnimator = $Center/Panel/Margin/VBox/Main/PreviewPanel/PreviewControl/VisualRoot
 @onready var _options: VBoxContainer = $Center/Panel/Margin/VBox/Main/OptionsScroll/Options
 @onready var _random_button: Button = $Center/Panel/Margin/VBox/Footer/RandomButton
 @onready var _turn_button: Button = $Center/Panel/Margin/VBox/Footer/TurnButton
@@ -115,7 +117,10 @@ func _refresh_rows() -> void:
 		var value_label: Label = row_data.get("value", null)
 		if value_label == null:
 			continue
-		if part == null:
+		var hidden_by_set := _working.hides_slot(slot)
+		if hidden_by_set:
+			value_label.text = "套装隐藏"
+		elif part == null:
 			value_label.text = "无"
 		elif not part.display_name.is_empty():
 			value_label.text = part.display_name
@@ -123,7 +128,7 @@ func _refresh_rows() -> void:
 			value_label.text = String(part.part_id)
 
 		var parts := CharacterPartCatalog.get_parts(slot)
-		var has_choices := parts.size() > 1
+		var has_choices := parts.size() > 1 and not hidden_by_set
 		var prev_button: Button = row_data.get("prev", null)
 		var next_button: Button = row_data.get("next", null)
 		if prev_button != null:
@@ -151,6 +156,8 @@ func _part_index(parts: Array[CharacterPartData], current: CharacterPartData) ->
 func _cycle_slot(slot: CharacterPartData.PartSlot, delta: int) -> void:
 	if _working == null:
 		return
+	if _working.hides_slot(slot):
+		return
 	var parts := CharacterPartCatalog.get_parts(slot)
 	if parts.is_empty():
 		return
@@ -169,15 +176,19 @@ func _set_slot_part(slot: CharacterPartData.PartSlot, part: CharacterPartData) -
 			_working.head = part
 		CharacterPartData.PartSlot.HAIR:
 			_working.hair = part
+		CharacterPartData.PartSlot.BACK_HAIR:
+			_working.back_hair = part
 		CharacterPartData.PartSlot.EYES:
 			_working.eyes = part
-		CharacterPartData.PartSlot.CLOTH:
-			_working.cloth = part
+		CharacterPartData.PartSlot.SUIT:
+			_working.suit = part
 
 func _on_random_pressed() -> void:
 	if _working == null:
 		return
 	for slot in SLOT_ORDER:
+		if _working.hides_slot(slot):
+			continue
 		var parts := CharacterPartCatalog.get_parts(slot)
 		if parts.is_empty():
 			continue

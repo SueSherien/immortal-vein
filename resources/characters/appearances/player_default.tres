@@ -4,11 +4,11 @@
 [ext_resource type="Resource" uid="uid://b83mggf557ujp" path="res://resources/characters/parts/head_default.tres" id="2_head"]
 [ext_resource type="Resource" uid="uid://olh2fk3a8mqc" path="res://resources/characters/parts/hair_default.tres" id="3_hair"]
 [ext_resource type="Resource" uid="uid://ce5vcifgd7fwb" path="res://resources/characters/parts/eyes_default.tres" id="4_eyes"]
-[ext_resource type="Resource" uid="uid://duhk45ijt3tib" path="res://resources/characters/parts/cloth_default.tres" id="5_cloth"]
+[ext_resource type="Resource" uid="uid://duhk45ijt3tib" path="res://resources/characters/parts/cloth_default.tres" id="5_suit"]
 
 [resource]
 script = ExtResource("1_script")
 head = ExtResource("2_head")
 hair = ExtResource("3_hair")
 eyes = ExtResource("4_eyes")
-cloth = ExtResource("5_cloth")
+suit = ExtResource("5_suit")

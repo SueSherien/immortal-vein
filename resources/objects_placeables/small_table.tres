@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://c1omu5ywsdvyu" path="res://resources/objects_placeables/placeable_data.gd" id="1_data"]
 [ext_resource type="Texture2D" uid="uid://qb1xoptae427" path="res://assets/objects/facility_hci_tablechairs.png" id="1_qvkar"]
 [ext_resource type="PackedScene" uid="uid://bd6g8tt0tpn8l" path="res://scenes/objects/equipment/operating/table.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="4_jc37j"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_icon"]
 atlas = ExtResource("1_qvkar")
@@ -12,15 +13,19 @@ region = Rect2(16, 80, 64, 64)
 atlas = ExtResource("1_qvkar")
 region = Rect2(16, 80, 64, 64)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_fitav"]
+atlas = ExtResource("4_jc37j")
+region = Rect2(0, 32, 64, 32)
+
 [resource]
 script = ExtResource("1_data")
 scene = ExtResource("3_scene")
-category = 1
-requiredZone = 2
+category = 2
 role = 1
 footprint = Vector2i(2, 2)
 mirroredTexture = SubResource("AtlasTexture_la8dc")
-tableCapacity = 2
+shadowTexture = SubResource("AtlasTexture_fitav")
+maxSeats = 2
 itemId = 104
 itemName = "小桌子"
 itemTexture = SubResource("AtlasTexture_icon")

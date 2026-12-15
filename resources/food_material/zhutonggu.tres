@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://cski2s5o33d1d"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_7a7an"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://scripts/item_data.gd" id="1_script"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qke7u"]
+atlas = ExtResource("1_7a7an")
+region = Rect2(224, 64, 32, 32)
+
+[resource]
+script = ExtResource("1_script")
+itemId = 22
+itemName = "猪筒骨"
+itemTexture = SubResource("AtlasTexture_qke7u")
+kind = 5
+value = 100

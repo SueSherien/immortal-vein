@@ -1,6 +1,6 @@
 # sit_state.gd
-# 坐姿状态：Cloth 部件提供 sit_sw / sit_nw / sit_ne / sit_se 单帧；
-# 其余部件回退同方向 idle，坐姿位置由 character_visual.tscn 的 SitRig/<方向> 控制。
+# 坐姿状态：suit 提供 sit_idle / sit_eat / sit_lower；
+# 其余部件回退同方向 idle，坐姿位置由 BaseCharacter/VisualRoot.tscn 的 SitRig/<方向> 控制。
 class_name SitState
 extends CharacterState
 

@@ -10,7 +10,7 @@ signal despawn_requested(actor: NpcActor)
 @export var host_actor: Node2D
 @export var visual_scale: Vector2 = Vector2.ONE
 
-@onready var visual: CharacterVisual = $CharacterVisual
+@onready var visual: CharacterAnimator = $VisualRoot
 @onready var motor: CharacterMotor = $CharacterMotor
 @onready var state_machine: CharacterStateMachine = $CharacterStateMachine
 
@@ -67,6 +67,10 @@ func set_appearance(value: CharacterAppearance) -> void:
 	if visual != null:
 		visual.apply_appearance(value)
 		visual.scale = visual_scale
+
+func set_eating(eating: bool) -> void:
+	if visual != null:
+		visual.set_eating(eating)
 
 func get_display_name() -> String:
 	return profile.display_name if profile != null else ""

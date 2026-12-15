@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://6ptmsrdikaeo"]
+
+[ext_resource type="Texture2D" uid="uid://k5n75yr2kxmk" path="res://assets/items/item_icon_food.png" id="1_saly8"]
+[ext_resource type="Script" uid="uid://cbffgljbv870t" path="res://scripts/item_data.gd" id="1_script"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j10mb"]
+atlas = ExtResource("1_saly8")
+region = Rect2(224, 96, 32, 32)
+
+[resource]
+script = ExtResource("1_script")
+itemId = 23
+itemName = "鸡肉"
+itemTexture = SubResource("AtlasTexture_j10mb")
+kind = 5
+value = 100

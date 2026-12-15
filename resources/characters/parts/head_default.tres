@@ -1,17 +1,14 @@
 [gd_resource type="Resource" script_class="CharacterPartData" format=3 uid="uid://b83mggf557ujp"]
 
 [ext_resource type="Script" uid="uid://b6r16m43rcduw" path="res://resources/characters/character_part_data.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://cel220bcqaljc" path="res://assets/characters/char_human_heads_idle_0.png" id="2_idle"]
-[ext_resource type="Texture2D" uid="uid://dyhy2u6qwvqgu" path="res://assets/characters/char_human_head_walk_0.png" id="3_walk"]
+[ext_resource type="SpriteFrames" uid="uid://cyjol3o77h1vs" path="res://resources/characters/sprites/head_default_stand.tres" id="2_nyds8"]
+[ext_resource type="Texture2D" uid="uid://dyhy2u6qwvqgu" path="res://assets/characters/char_human_head_idlewalk_0.png" id="2_stand"]
 
 [resource]
 script = ExtResource("1_script")
 part_id = &"head_default"
-display_name = "默认头部"
-idle_texture = ExtResource("2_idle")
-idle_frame_size = Vector2i(32, 32)
-walk_texture = ExtResource("3_walk")
-walk_frame_size = Vector2i(32, 32)
-sit_texture = ExtResource("2_idle")
-sit_frame_size = Vector2i(32, 32)
-z_index = 20
+display_name = "榛樿澶撮儴"
+stand_texture = ExtResource("2_stand")
+stand_columns = 7
+stand_rows = 8
+sprite_frames = ExtResource("2_nyds8")

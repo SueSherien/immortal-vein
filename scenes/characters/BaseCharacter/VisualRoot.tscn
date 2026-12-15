@@ -1,0 +1,173 @@
+[gd_scene format=3 uid="uid://emwi1ty0168s"]
+
+[ext_resource type="Script" uid="uid://6jyw3g85t867" path="res://scenes/characters/BaseCharacter/character_animator.gd" id="1_animator"]
+[ext_resource type="Resource" uid="uid://b5d5use3qg5d" path="res://resources/characters/appearances/player_default.tres" id="3_appearance"]
+[ext_resource type="Resource" uid="uid://c6ewafcrh0ej8" path="res://resources/characters/poses/stand.tres" id="4_stand"]
+[ext_resource type="Resource" uid="uid://cwldmg86tuurv" path="res://resources/characters/poses/sit_front.tres" id="5_sit_front"]
+[ext_resource type="Resource" uid="uid://dwa5ajisohpq8" path="res://resources/characters/poses/sit_back.tres" id="6_sit_back"]
+[ext_resource type="Texture2D" uid="uid://buein46fblfsb" path="res://assets/tilesets/shadows_texture.png" id="6_wok5e"]
+[ext_resource type="SpriteFrames" uid="uid://drmowi6ex1eu4" path="res://resources/characters/sprites/cloth_default_stand.tres" id="7_wok5e"]
+[ext_resource type="SpriteFrames" uid="uid://cyjol3o77h1vs" path="res://resources/characters/sprites/head_default_stand.tres" id="9_b5o6v"]
+[ext_resource type="SpriteFrames" uid="uid://dr0jbvs6xwbqy" path="res://resources/characters/sprites/eyes_default_stand.tres" id="10_1snbl"]
+[ext_resource type="SpriteFrames" uid="uid://i8htuvtflgu8" path="res://resources/characters/sprites/hair_default_stand.tres" id="11_55fa8"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_silgq"]
+atlas = ExtResource("6_wok5e")
+region = Rect2(16, 64, 32, 16)
+
+[node name="VisualRoot" type="Node2D" unique_id=1704742515]
+script = ExtResource("1_animator")
+appearance = ExtResource("3_appearance")
+stand_pose = ExtResource("4_stand")
+sit_front_pose = ExtResource("5_sit_front")
+sit_back_pose = ExtResource("6_sit_back")
+
+[node name="Shadow" type="Sprite2D" parent="." unique_id=1939461306]
+position = Vector2(-2, -27)
+texture = SubResource("AtlasTexture_silgq")
+offset = Vector2(2, 27)
+
+[node name="BackHair" type="AnimatedSprite2D" parent="." unique_id=392642396]
+visible = false
+position = Vector2(17, -76)
+offset = Vector2(-17, 12)
+
+[node name="SuitUpper" type="AnimatedSprite2D" parent="." unique_id=1791186351]
+position = Vector2(-2, -51)
+sprite_frames = ExtResource("7_wok5e")
+animation = &"idle_s"
+frame_progress = 0.18763588
+offset = Vector2(2, 27)
+
+[node name="Head" type="AnimatedSprite2D" parent="." unique_id=492608369]
+position = Vector2(-2, -91)
+sprite_frames = ExtResource("9_b5o6v")
+animation = &"idle_s"
+frame_progress = 0.18763588
+offset = Vector2(2, 27)
+
+[node name="Eyes" type="AnimatedSprite2D" parent="." unique_id=1327762368]
+position = Vector2(-2, -91)
+sprite_frames = ExtResource("10_1snbl")
+animation = &"idle_s"
+frame_progress = 0.18763588
+offset = Vector2(2, 27)
+
+[node name="FrontHair" type="AnimatedSprite2D" parent="." unique_id=1806487893]
+position = Vector2(17, -76)
+sprite_frames = ExtResource("11_55fa8")
+animation = &"idle_s"
+frame_progress = 0.18763588
+offset = Vector2(-17, 12)
+
+[node name="SuitLower" type="AnimatedSprite2D" parent="." unique_id=1328044116]
+visible = false
+position = Vector2(-2, -51)
+animation = &""
+offset = Vector2(2, 27)
+
+[node name="SitRig" type="Node2D" parent="." unique_id=2012118420]
+
+[node name="sw" type="Node2D" parent="SitRig" unique_id=1740484792]
+visible = false
+position = Vector2(0, -2)
+
+[node name="SuitUpper" type="Marker2D" parent="SitRig/sw" unique_id=677073895]
+position = Vector2(-2, -51)
+
+[node name="SuitLower" type="Marker2D" parent="SitRig/sw" unique_id=369333923]
+position = Vector2(-2, -51)
+
+[node name="BackHair" type="Marker2D" parent="SitRig/sw" unique_id=2016206227]
+position = Vector2(14, -49)
+
+[node name="Head" type="Marker2D" parent="SitRig/sw" unique_id=1017660941]
+position = Vector2(1, -88)
+
+[node name="Eyes" type="Marker2D" parent="SitRig/sw" unique_id=404937997]
+position = Vector2(1, -88)
+
+[node name="FrontHair" type="Marker2D" parent="SitRig/sw" unique_id=1675804841]
+position = Vector2(20, -74)
+
+[node name="nw" type="Node2D" parent="SitRig" unique_id=379440930]
+visible = false
+
+[node name="SuitUpper" type="Marker2D" parent="SitRig/nw" unique_id=744435488]
+position = Vector2(-2, -51)
+
+[node name="SuitLower" type="Marker2D" parent="SitRig/nw" unique_id=1341528557]
+position = Vector2(-2, -51)
+
+[node name="BackHair" type="Marker2D" parent="SitRig/nw" unique_id=1932249442]
+position = Vector2(12, -41)
+
+[node name="Head" type="Marker2D" parent="SitRig/nw" unique_id=185571011]
+position = Vector2(0, -88)
+
+[node name="Eyes" type="Marker2D" parent="SitRig/nw" unique_id=382398623]
+position = Vector2(-8, -56)
+
+[node name="FrontHair" type="Marker2D" parent="SitRig/nw" unique_id=1946933680]
+position = Vector2(20, -74)
+
+[node name="ne" type="Node2D" parent="SitRig" unique_id=706941445]
+visible = false
+
+[node name="SuitUpper" type="Marker2D" parent="SitRig/ne" unique_id=2063306101]
+position = Vector2(-2, -51)
+
+[node name="SuitLower" type="Marker2D" parent="SitRig/ne" unique_id=1463942862]
+position = Vector2(-2, -51)
+
+[node name="BackHair" type="Marker2D" parent="SitRig/ne" unique_id=59666262]
+position = Vector2(22, -41)
+
+[node name="Head" type="Marker2D" parent="SitRig/ne" unique_id=531246622]
+position = Vector2(-5, -89)
+
+[node name="Eyes" type="Marker2D" parent="SitRig/ne" unique_id=341918322]
+position = Vector2(4, -56)
+
+[node name="FrontHair" type="Marker2D" parent="SitRig/ne" unique_id=756335217]
+position = Vector2(13, -75)
+
+[node name="se" type="Node2D" parent="SitRig" unique_id=1549829518]
+
+[node name="SuitUpper" type="Marker2D" parent="SitRig/se" unique_id=872859903]
+position = Vector2(-2, -51)
+
+[node name="SuitLower" type="Marker2D" parent="SitRig/se" unique_id=1533771510]
+position = Vector2(-2, -51)
+
+[node name="BackHair" type="Marker2D" parent="SitRig/se" unique_id=1166202878]
+position = Vector2(20, -49)
+
+[node name="Head" type="Marker2D" parent="SitRig/se" unique_id=388211673]
+position = Vector2(-7, -88)
+
+[node name="Eyes" type="Marker2D" parent="SitRig/se" unique_id=2005920755]
+position = Vector2(-7, -88)
+
+[node name="FrontHair" type="Marker2D" parent="SitRig/se" unique_id=1273811753]
+position = Vector2(12, -73)
+
+[node name="StandRig" type="Node2D" parent="." unique_id=2103745198]
+
+[node name="SuitUpper" type="Marker2D" parent="StandRig" unique_id=902144661]
+position = Vector2(-2, -51)
+
+[node name="SuitLower" type="Marker2D" parent="StandRig" unique_id=305871274]
+position = Vector2(-2, -51)
+
+[node name="BackHair" type="Marker2D" parent="StandRig" unique_id=1618754042]
+position = Vector2(17, -76)
+
+[node name="Head" type="Marker2D" parent="StandRig" unique_id=1432976038]
+position = Vector2(-2, -91)
+
+[node name="Eyes" type="Marker2D" parent="StandRig" unique_id=1432976039]
+position = Vector2(-2, -91)
+
+[node name="FrontHair" type="Marker2D" parent="StandRig" unique_id=1432976040]
+position = Vector2(17, -76)

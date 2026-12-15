@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NpcArchetype" format=3]
+
+[ext_resource type="Script" path="res://resources/npcs/npc_archetype.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/characters/appearances/player_default.tres" id="2_appearance"]
+
+[resource]
+script = ExtResource("1_script")
+archetype_id = &"random_villager"
+display_name = "村民"
+kind = 0
+persistent = false
+appearance = ExtResource("2_appearance")
+name_pool = Array[String](["村民"])

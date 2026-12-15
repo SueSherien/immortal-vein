@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://i20nndu4740q"]
+
+[ext_resource type="Script" uid="uid://bikexhret7yqd" path="res://scenes/objects/equipment/kitchen/stove.gd" id="1_m3gsb"]
+[ext_resource type="Texture2D" uid="uid://bbqymbtov0ndq" path="res://assets/objects/facility_hci_kitchen.png" id="2_dpjoi"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g81lp"]
+atlas = ExtResource("2_dpjoi")
+region = Rect2(0, 80, 96, 80)
+
+[node name="Steamer" type="StaticBody2D" unique_id=1580332548]
+script = ExtResource("1_m3gsb")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1783656734]
+texture = SubResource("AtlasTexture_g81lp")
+offset = Vector2(0, -20)
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=477324910]
+position = Vector2(0, -19)
+polygon = PackedVector2Array(16, 46, 48, 30, -19, -3, -45, 8, -45, 15)

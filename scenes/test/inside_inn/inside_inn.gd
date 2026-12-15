@@ -23,6 +23,7 @@ const MAX_HELD_DISHES: int = 2
 # 地形 ID（custom_tilesets.tres）
 const FLOOR_TERRAIN_WOOD: int = 4
 const FLOOR_TERRAIN_STONE: int = 7
+const FLOOR_TERRAIN_EARTH: int = 8
 const TERRAIN_SET: int = 0
 
 # 墙体图集（original_tileset.tres）：source 2 = 高墙，source 3 = 矮墙。
@@ -41,22 +42,24 @@ const WALL_TEXTURE_HEIGHT: float = 128.0
 @onready var _wall_collision: StaticBody2D = $WallCollision
 @onready var _zone_overlay: Node2D = $ZoneOverlay
 @onready var _preview: Node2D = $BuildPreview
-@onready var _player: Player = $Player
-@onready var _player_camera: Camera2D = $Player/Camera2D
+@onready var _player: Player = $Objects/Player
+@onready var _player_camera: Camera2D = $Objects/Player/Camera2D
 @onready var _build_ui: BuildUi = $BuildCanvas/BuildUi
 @onready var _editor_camera: Camera2D = $EditorCamera
 @onready var _stove_ui: Control = $UILayer/StoveUi
 @onready var _cupboard_ui: Control = $UILayer/CupboardUi
+@onready var _counter_ui: CounterUi = $UILayer/CounterUi
 @onready var _custom_appearance_ui: CustomAppearanceUi = $UILayer/CustomAppearance
 @onready var _prompt: Control = $PromptLayer/Prompt
 @onready var _prompt_label: Label = $PromptLayer/Prompt/Margin/Label
 @onready var _dining_ui: OrderUI = $DiningCanvas/OrderUI
 @onready var _diner_spawn_point: DinerSpawnPoint = $DinerSpawnPoint
 
-var _mode: int = BuildUi.PlaceMode.FLOOR
+var _mode: int = BuildUi.PlaceMode.NONE
 var _wall_variant: int = BuildUi.WallVariant.SHORT
 var _exiting: bool = false
 var _entrance_cooldown: float = ENTRANCE_COOLDOWN
+var _exit_dialog: ConfirmationDialog = null
 
 var _drag_button: int = 0
 var _last_paint_cell: Vector2i = Vector2i(99999, 99999)
@@ -82,7 +85,7 @@ var _stove_labels: Dictionary = {}
 # 餐饮循环
 var _held_dishes: Array[DishData] = []
 var _party_actors: Dictionary = {}      # table_key -> Array[NpcActor]
-var _interaction_table: Vector2i = Vector2i(-1, -1)
+var _interaction_table: Vector2i = InnManager.INVALID_CELL
 var _diner_base_appearance: CharacterAppearance = null
 var _diner_hairs: Array[CharacterPartData] = []
 var _diner_eyes: Array[CharacterPartData] = []
@@ -113,12 +116,14 @@ func _ready() -> void:
 	_operating_zone.modulate = Color(1.45, 1.3, 1.05, 1.0)
 
 	_build_ui.selection_changed.connect(_on_selection_changed)
+	_build_ui.zones_cleared.connect(_on_zones_cleared)
 	_build_ui.save_requested.connect(_on_save_requested)
 	_build_ui.restore_requested.connect(_on_restore_requested)
 	_build_ui.exit_requested.connect(_on_exit_requested)
 	_build_ui.move_remove_requested.connect(_on_move_remove_requested)
 	_stove_ui.closed.connect(_on_ui_closed)
 	_cupboard_ui.closed.connect(_on_ui_closed)
+	_counter_ui.closed.connect(_on_ui_closed)
 	_custom_appearance_ui.closed.connect(_on_ui_closed)
 	_stove_ui.cooking_cancelled.connect(_on_cooking_cancelled)
 	CookingManager.stove_state_changed.connect(_on_stove_state_changed)
@@ -129,8 +134,10 @@ func _ready() -> void:
 	DiningManager.table_state_changed.connect(_on_table_state_changed)
 	DiningManager.table_order_changed.connect(_on_table_order_changed)
 	DiningManager.orders_changed.connect(_on_orders_changed)
+	DiningManager.table_settled.connect(_on_table_settled)
 	DiningManager.party_spawn_requested.connect(_on_party_spawn_requested)
 	DiningManager.party_despawn_requested.connect(_on_party_despawn_requested)
+	DiningManager.table_eating_started.connect(_on_table_eating_started)
 	BusinessManager.business_state_changed.connect(_on_business_state_changed)
 
 	if _diner_spawn_point != null:
@@ -140,12 +147,14 @@ func _ready() -> void:
 
 	_cooking_overlay = Node2D.new()
 	_cooking_overlay.name = "CookingOverlay"
-	_cooking_overlay.z_index = 50
+	_cooking_overlay.z_index = WorldSort.OVERLAY_Z
 	add_child(_cooking_overlay)
+	_preview.z_index = WorldSort.OVERLAY_Z
 
 	_repaint_all()
 	_refresh_dining_visuals()
 	_update_dining_ui()
+	_update_world_sort()
 
 	if SceneRouter.inn_mode == SceneRouter.InnMode.EDIT:
 		_enter_edit_mode()
@@ -193,7 +202,16 @@ func _enter_edit_mode() -> void:
 	# 记录“本次编辑的初始布局”，供“恢复初始布局”按钮使用
 	InnManager.begin_edit()
 	_build_ui.open()
-	_on_selection_changed(_build_ui.get_mode(), _build_ui.get_wall_variant())
+	# 进入编辑时不保留上一次的物品/墙体选择，鼠标指针保持空。
+	_moving_group = {}
+	_mirror_selected = false
+	_last_selected_item = 0
+	_hide_ghost()
+	_free_move_ghost()
+	_set_preview(false, [], false, false)
+	_build_ui.enter_neutral_state()
+	_mode = BuildUi.PlaceMode.NONE
+	_on_selection_changed(_mode, _build_ui.get_wall_variant())
 
 func _enter_visit_mode() -> void:
 	_build_ui.close()
@@ -210,8 +228,10 @@ func _enter_visit_mode() -> void:
 		_dining_ui.set_active(BusinessManager.is_open)
 	_update_dining_ui()
 	_restore_persisted_parties()
+	_update_world_sort()
 
 func _process(delta: float) -> void:
+	_update_world_sort()
 	if is_edit_mode():
 		_process_editor_camera(delta)
 		_process_drag_paint()
@@ -268,7 +288,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 拜访模式：靠近灶台 / 储物柜按空格交互
 	if _active_ui != null:
 		return
-	if event.is_action_pressed("ui_accept") and (_nearest_interactable != null or _interaction_table.x >= 0):
+	if event.is_action_pressed("ui_accept") and (_nearest_interactable != null or _interaction_table != InnManager.INVALID_CELL):
 		get_viewport().set_input_as_handled()
 		_interact()
 
@@ -324,14 +344,15 @@ func _try_place(cell: Vector2i, allow_pickup: bool = true) -> bool:
 				return InnManager.remove_floor_block(_brush_cells(cell))
 			BuildUi.PlaceMode.WALL:
 				return InnManager.remove_wall(cell)
-			BuildUi.PlaceMode.ZONE:
+			BuildUi.PlaceMode.ZONE, BuildUi.PlaceMode.ZONE_ERASE:
 				return InnManager.erase_zone_block(_brush_cells(cell))
 		return false
 
-	# 点击已放置的物品：拿起并进入移动模式。
-	# 已经选中物品类型准备放置时，占用格只显示红色禁止放置，不能顺手移动已有物品；
-	# 需要移动物品时先右键取消选择，回到纯鼠标状态再点击物品。
-	if allow_pickup and _mode != BuildUi.PlaceMode.OBJECT and InnManager.occupancy.has(cell):
+	# 只有鼠标没有选中任何工具/物品时，点击已放置物品才进入移动模式。
+	# 只要当前选中了物体 / 地面 / 墙体 / 区域等工具，就永远执行放置逻辑，不拾取已有物体；
+	# 想移动物体必须先右键取消选择。
+	# allow_pickup 只在鼠标按下时为 true，拖动刷地板/墙时不会误拿起。
+	if _mode == BuildUi.PlaceMode.NONE and allow_pickup and InnManager.occupancy.has(cell):
 		if DiningManager.is_dirty_object_at(cell):
 			_build_ui.flash_status("脏桌需要先清理，不能移动")
 			return false
@@ -346,14 +367,15 @@ func _try_place(cell: Vector2i, allow_pickup: bool = true) -> bool:
 
 	match _mode:
 		BuildUi.PlaceMode.FLOOR:
-			return InnManager.place_floor_block(_brush_cells(cell), _build_ui.get_floor_style())
+			return InnManager.place_earth_floor_block(_brush_cells(cell))
+		BuildUi.PlaceMode.FLOOR_APPEARANCE:
+			return InnManager.restyle_floor_block(_brush_cells(cell), _build_ui.get_floor_style())
 		BuildUi.PlaceMode.WALL:
-			var variant := InnManager.WALL_VARIANT_TALL
-			if _wall_variant == BuildUi.WallVariant.SHORT:
-				variant = InnManager.WALL_VARIANT_SHORT
-			return InnManager.place_wall(cell, variant)
+			return InnManager.place_wall_auto(cell)
 		BuildUi.PlaceMode.ZONE:
 			return InnManager.paint_zone_block(_brush_cells(cell), _build_ui.get_zone_type())
+		BuildUi.PlaceMode.ZONE_ERASE:
+			return InnManager.erase_zone_block(_brush_cells(cell))
 		BuildUi.PlaceMode.OBJECT:
 			var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
 			if data == null:
@@ -379,37 +401,74 @@ func _cancel_current_selection() -> void:
 	_build_ui.cancel_selection()
 
 func _toggle_mirror() -> void:
-	# 移动中的物品：整组一起切换镜像贴图，椅子相对桌子的位置也一起镜像
+	# 移动中的物品：整组一起翻转
 	if not _moving_group.is_empty():
-		var base_data := InnManager.get_placeable(int(_moving_group["id"]))
-		if base_data == null or (base_data.mirroredTexture == null and not base_data.mirrorable):
-			return
-		var new_state := not bool(_moving_group.get("mirrored", false))
-		_moving_group["mirrored"] = new_state
-		if String(_moving_group.get("kind", "")) == "counter":
-			# 柜台组合竖直/水平镜像时，前后实体的相对偏移交换 x/y
-			for part in _moving_group.get("chairs", []):
-				var rel: Vector2i = part["rel"]
-				part["rel"] = Vector2i(rel.y, rel.x)
-				part["mirrored"] = new_state
-		else:
-			var table_footprint := base_data.get_footprint()
-			for chair in _moving_group.get("chairs", []):
-				chair["rel"] = InnManager.mirror_group_rel(Vector2i(chair["rel"]), table_footprint)
-				chair["mirrored"] = new_state
-		_build_move_ghost()
-		_build_ui.flash_status("已切换镜像贴图" if new_state else "已恢复原贴图")
-		_update_hover()
+		_toggle_moving_group_mirror()
 		return
 
-	if _mode != BuildUi.PlaceMode.OBJECT:
+	# 正在放置新物品：翻转幽灵预览
+	if _mode == BuildUi.PlaceMode.OBJECT:
+		_toggle_selected_ghost_mirror()
 		return
+
+	# 未选任何工具时，中键才可以直接拿起鼠标下的物品并翻转
+	if _mode != BuildUi.PlaceMode.NONE or _is_mouse_over_ui():
+		return
+	var cell := _mouse_cell()
+	if not InnManager.occupancy.has(cell):
+		return
+	if DiningManager.is_dirty_object_at(cell):
+		_build_ui.flash_status("脏桌需要先清理，不能移动")
+		return
+	var data := InnManager.get_placeable(InnManager.object_id_at(cell))
+	if data == null or (data.mirroredTexture == null and not data.mirrorable):
+		return
+	var picked := InnManager.pick_up_object(cell)
+	if picked.is_empty():
+		return
+	_moving_group = picked
+	_suppress_paint_until_release = true
+	_build_ui.enter_move_mode()
+	_build_move_ghost()
+	_toggle_moving_group_mirror()
+	_update_hover()
+
+func _toggle_moving_group_mirror() -> void:
+	if _moving_group.is_empty():
+		return
+	var base_data := InnManager.get_placeable(int(_moving_group["id"]))
+	if base_data == null or (base_data.mirroredTexture == null and not base_data.mirrorable):
+		return
+	var new_state := not bool(_moving_group.get("mirrored", false))
+	_moving_group["mirrored"] = new_state
+	if String(_moving_group.get("kind", "")) == "counter":
+		# 柜台组合竖直/水平镜像时，前后实体的相对偏移交换 x/y
+		for part in _moving_group.get("chairs", []):
+			var rel: Vector2i = part["rel"]
+			part["rel"] = Vector2i(rel.y, rel.x)
+			part["mirrored"] = new_state
+	else:
+		var table_footprint := base_data.get_footprint()
+		for chair in _moving_group.get("chairs", []):
+			var chair_data := InnManager.get_placeable(int(chair["id"]))
+			var previous_mirrored := bool(chair.get("mirrored", false))
+			var new_rel := InnManager.mirror_group_rel(Vector2i(chair["rel"]), table_footprint)
+			chair["rel"] = new_rel
+			chair["mirrored"] = InnManager.mirrored_chair_state_for_side(
+				base_data, new_rel, chair_data, new_state, previous_mirrored
+			)
+	_build_move_ghost()
+	_build_ui.flash_status("已切换镜像贴图" if new_state else "已恢复原贴图")
+	_update_hover()
+
+func _toggle_selected_ghost_mirror() -> void:
 	var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
 	if data == null or (data.mirroredTexture == null and not data.mirrorable):
 		return
 	_mirror_selected = not _mirror_selected
 	if _ghost != null:
 		_apply_mirror_to_node(_ghost, data, _mirror_selected)
+		PlaceableShadow.set_mirrored(_ghost, _mirror_selected)
 	_build_ui.flash_status("已切换镜像贴图" if _mirror_selected else "已恢复原贴图")
 	_update_hover()
 
@@ -428,6 +487,49 @@ func _on_restore_requested() -> void:
 
 func _on_exit_requested() -> void:
 	_cancel_move_if_needed()
+	if not InnManager.is_layout_dirty():
+		_finish_exit()
+		return
+	_show_exit_dialog()
+
+func _show_exit_dialog() -> void:
+	if _exit_dialog == null:
+		_exit_dialog = ConfirmationDialog.new()
+		_exit_dialog.title = "保存布局"
+		_exit_dialog.dialog_text = "当前布局还没有保存，是否保存？"
+		_exit_dialog.ok_button_text = "保存并退出"
+		_exit_dialog.cancel_button_text = "不保存退出"
+		_exit_dialog.confirmed.connect(_on_exit_save_confirmed)
+		# 仅取消按钮真正执行“不保存退出”；右上角 X / Esc 关闭对话框只回到编辑界面。
+		_exit_dialog.close_requested.connect(_on_exit_dialog_close_requested)
+		var cancel_button := _exit_dialog.get_cancel_button()
+		if cancel_button != null:
+			cancel_button.pressed.connect(_on_exit_discard_confirmed)
+		var ui_layer := get_node_or_null("UILayer")
+		if ui_layer != null:
+			ui_layer.add_child(_exit_dialog)
+		else:
+			add_child(_exit_dialog)
+	_exit_dialog.popup_centered(Vector2i(440, 160))
+
+func _on_exit_save_confirmed() -> void:
+	if InnManager.save_layout():
+		_build_ui.flash_status("布局已保存")
+		_finish_exit()
+	else:
+		_build_ui.flash_status("保存失败")
+
+func _on_exit_discard_confirmed() -> void:
+	InnManager.discard_unsaved_layout()
+	_finish_exit()
+
+func _on_exit_dialog_close_requested() -> void:
+	# 点击右上角 X：既不保存也不退出，只关闭弹窗回到编辑界面。
+	if _exit_dialog != null:
+		_exit_dialog.hide()
+	_build_ui.flash_status("已取消退出")
+
+func _finish_exit() -> void:
 	_exiting = true
 	SceneRouter.exit_inn()
 
@@ -469,15 +571,24 @@ func _repaint_all() -> void:
 func _repaint_floors() -> void:
 	for sub in _ground.get_corner_layers():
 		sub.clear()
-	# 按地板样式分别做地形连接，木地板和石板各自拼接
+	# 按地板样式分别做地形连接：夯土地面为默认地面，木地板 / 石板作为外观样式。
+	var earth_cells: Array[Vector2i] = []
 	var wood_cells: Array[Vector2i] = []
 	var stone_cells: Array[Vector2i] = []
+	for cell in InnManager.get_default_floor_cells():
+		earth_cells.append(InnManager.diamond_to_map_cell(cell))
 	for cell in InnManager.get_floor_cells():
+		if InnManager.is_default_floor(cell):
+			continue
 		var map_cell := InnManager.diamond_to_map_cell(cell)
-		if InnManager.get_floor_style(cell) == InnManager.FLOOR_STYLE_STONE:
-			stone_cells.append(map_cell)
-		else:
-			wood_cells.append(map_cell)
+		match InnManager.get_floor_style(cell):
+			InnManager.FLOOR_STYLE_WOOD:
+				wood_cells.append(map_cell)
+			InnManager.FLOOR_STYLE_STONE:
+				stone_cells.append(map_cell)
+			_:
+				earth_cells.append(map_cell)
+	_ground_base.set_cells_terrain_connect(earth_cells, TERRAIN_SET, FLOOR_TERRAIN_EARTH, false)
 	_ground_base.set_cells_terrain_connect(wood_cells, TERRAIN_SET, FLOOR_TERRAIN_WOOD, false)
 	_ground_base.set_cells_terrain_connect(stone_cells, TERRAIN_SET, FLOOR_TERRAIN_STONE, false)
 
@@ -493,6 +604,7 @@ func _repaint_walls() -> void:
 			front_cells[cell] = true
 
 	# 高矮墙交汇的拐角同时放入两层，让两段墙都能在拐角处收口
+	var tall_short_junctions: Dictionary = {}
 	for cell in walls.keys():
 		var info: Dictionary = walls[cell]
 		if not bool(info.get("corner", false)):
@@ -510,6 +622,7 @@ func _repaint_walls() -> void:
 		if neighbor_tall and neighbor_short:
 			back_cells[cell] = true
 			front_cells[cell] = true
+			tall_short_junctions[cell] = true
 
 	# 墙格 -> 贴图，改为逐格 Sprite2D，才能和物品 / 玩家一起按 Y 排序
 	var desired: Dictionary = {}
@@ -520,6 +633,11 @@ func _repaint_walls() -> void:
 			"column": _wall_tile_column(cell, back_cells),
 		}
 	for cell in front_cells.keys():
+		# 高矮墙交汇角仍保留在 front_cells 中供相邻矮墙判断连接方向，
+		# 但不再额外绘制矮墙层贴图：交汇角由高墙层单独收口，
+		# 否则叠加的矮墙顶部瓦片会突出到高墙一侧形成错误贴图。
+		if tall_short_junctions.has(cell):
+			continue
 		desired[_wall_key(cell, false)] = {
 			"cell": cell,
 			"tall": false,
@@ -630,25 +748,47 @@ func _repaint_zones() -> void:
 	_update_zone_visibility()
 
 func _update_zone_visibility() -> void:
-	var category := _build_ui.get_category()
 	var edit_visible := is_edit_mode() and _build_ui.visible
-	# 区域划分：显示两种区域；厨房用品：只显示厨房区；经营用品：只显示经营区
-	var show_kitchen := edit_visible and (category == BuildUi.Category.ZONE or category == BuildUi.Category.KITCHEN)
-	var show_operating := edit_visible and (category == BuildUi.Category.ZONE or category == BuildUi.Category.OPERATING)
+	var mode := _build_ui.get_mode()
+	var show_kitchen := false
+	var show_operating := false
+	if edit_visible:
+		if mode == BuildUi.PlaceMode.ZONE:
+			# 只有选中厨房区 / 经营区工具时，才显示对应区域。
+			if _build_ui.get_zone_type() == InnManager.Zone.KITCHEN:
+				show_kitchen = true
+			else:
+				show_operating = true
+		elif mode == BuildUi.PlaceMode.ZONE_ERASE:
+			# 擦除区域需要看到当前区域分布。
+			show_kitchen = true
+			show_operating = true
+		elif mode == BuildUi.PlaceMode.OBJECT:
+			# 只有明确选中必须在某个区域放置的物品时，才显示对应区域。
+			var data := InnManager.get_placeable(_build_ui.get_selected_equipment())
+			if data != null:
+				if data.requiredZone == PlaceableData.RequiredZone.KITCHEN:
+					show_kitchen = true
+				elif data.requiredZone == PlaceableData.RequiredZone.OPERATING:
+					show_operating = true
 	_kitchen_zone.visible = show_kitchen
 	_operating_zone.visible = show_operating
 
 	var zone_mode := show_kitchen or show_operating
 	_zone_overlay.zone_mode = zone_mode
-	if category == BuildUi.Category.KITCHEN:
+	if show_kitchen and not show_operating:
 		_zone_overlay.zone_filter = InnManager.Zone.KITCHEN
-	elif category == BuildUi.Category.OPERATING:
+	elif show_operating and not show_kitchen:
 		_zone_overlay.zone_filter = InnManager.Zone.OPERATING
 	else:
 		_zone_overlay.zone_filter = InnManager.Zone.NONE
 	# 区域模式下隐藏黄色默认地板底色，避免和橙色经营区混淆
 	_zone_overlay.show_default_floor = not zone_mode
 	_zone_overlay.queue_redraw()
+
+func _on_zones_cleared() -> void:
+	_repaint_all()
+	_update_zone_visibility()
 
 func _sync_objects() -> void:
 	# 移除已经被删除 / 类型 / 镜像状态变化的物品节点
@@ -703,6 +843,10 @@ func _sync_objects() -> void:
 		node.set_meta("mirrored", mirrored)
 		node.set_meta("anchor", anchor)
 		_objects.add_child(node)
+		PlaceableShadow.apply(
+			node, data, mirrored,
+			node.to_local(_footprint_shadow_center(anchor, data, mirrored))
+		)
 		_object_nodes[anchor] = node
 
 		# 用 footprint 自动生成碰撞，场景里原有的碰撞体不再使用
@@ -768,14 +912,14 @@ func _rebuild_wall_collision() -> void:
 
 # ==================== 交互（拜访模式） ====================
 func _update_interaction() -> void:
-	_interaction_table = Vector2i(-1, -1)
+	_interaction_table = InnManager.INVALID_CELL
 	if _active_ui != null:
 		_prompt.visible = false
 		return
 
 	_nearest_interactable = null
 	_interaction_table = _find_nearest_table_in_range()
-	if _interaction_table.x >= 0:
+	if _interaction_table != InnManager.INVALID_CELL:
 		_prompt.visible = true
 		_prompt_label.text = _table_prompt_text(_interaction_table)
 		return
@@ -786,7 +930,8 @@ func _update_interaction() -> void:
 			continue
 		var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
 		var counter_cabinet := InnManager.is_counter_cabinet(data)
-		if not (node is Stove or node is StorageCabinet or node is Wardrobe or counter_cabinet):
+		var counter_body := InnManager.is_counter_body(data)
+		if not (node is Stove or node is StorageCabinet or node is Wardrobe or counter_cabinet or counter_body):
 			continue
 		# 多格家具按占地范围内最近的格子计算距离，站在任意一侧都能交互；
 		# 柜台后柜按整体占地判断，玩家可以站在前后过道里操作。
@@ -809,13 +954,25 @@ func _update_interaction() -> void:
 		elif CookingManager.is_stove_cooking(anchor):
 			_prompt_label.text = "按空格查看烹饪进度"
 		else:
-			_prompt_label.text = "按空格使用灶台"
+			var tool_name := CookingTool.get_display_name(_cooking_tool_at(anchor))
+			if tool_name.is_empty():
+				tool_name = "灶台"
+			_prompt_label.text = "按空格使用%s" % tool_name
 	elif _nearest_interactable is StorageCabinet:
 		_prompt_label.text = "按空格打开储物柜"
 	elif _nearest_interactable is Wardrobe:
 		_prompt_label.text = "按空格更换外观"
 	elif _nearest_is_counter_cabinet():
 		_prompt_label.text = "按空格打开柜台柜子"
+	elif _nearest_is_counter_body():
+		_prompt_label.text = "按空格查看/编辑菜谱"
+
+func _nearest_is_counter_body() -> bool:
+	if _nearest_interactable == null:
+		return false
+	var anchor := _interactable_anchor(_nearest_interactable)
+	var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+	return InnManager.is_counter_body(data)
 
 func _nearest_is_counter_cabinet() -> bool:
 	if _nearest_interactable == null:
@@ -825,7 +982,7 @@ func _nearest_is_counter_cabinet() -> bool:
 	return InnManager.is_counter_cabinet(data)
 
 func _interact() -> void:
-	if _interaction_table.x >= 0:
+	if _interaction_table != InnManager.INVALID_CELL:
 		if _try_clean_table(_interaction_table):
 			return
 		_try_serve_table(_interaction_table)
@@ -842,6 +999,16 @@ func _interact() -> void:
 		_open_custom_appearance_ui()
 	elif _nearest_is_counter_cabinet():
 		_open_counter_cabinet_ui()
+	elif _nearest_is_counter_body():
+		_open_counter_body_ui()
+
+func _open_counter_body_ui() -> void:
+	if _counter_ui == null:
+		return
+	_active_ui = _counter_ui
+	_set_player_frozen(true)
+	_set_main_hud_visible(false)
+	_counter_ui.open()
 
 func _interactable_anchor(node: Node2D) -> Vector2i:
 	return node.get_meta("anchor", Vector2i(99999, 99999))
@@ -860,15 +1027,21 @@ func _open_stove_ui(anchor: Vector2i) -> void:
 
 	_active_ui = _stove_ui
 	_set_player_frozen(true)
-	_prompt.visible = false
-	_stove_ui.open(anchor, inventories, _player.playerInventory)
+	_set_main_hud_visible(false)
+	_stove_ui.open(anchor, inventories, _player.playerInventory, _cooking_tool_at(anchor))
+
+func _cooking_tool_at(anchor: Vector2i) -> int:
+	var data := InnManager.get_placeable(int(InnManager.objects.get(anchor, 0)))
+	if data == null:
+		return CookingTool.Kind.STOVE
+	return int(data.cooking_tool)
 
 func _open_cupboard_ui(cabinet: StorageCabinet) -> void:
 	if cabinet.inventory == null:
 		return
 	_active_ui = _cupboard_ui
 	_set_player_frozen(true)
-	_prompt.visible = false
+	_set_main_hud_visible(false)
 	_cupboard_ui.open(cabinet.inventory, _player.playerInventory, cabinet.storage_type)
 
 func _open_counter_cabinet_ui() -> void:
@@ -877,7 +1050,7 @@ func _open_counter_cabinet_ui() -> void:
 		return
 	_active_ui = _cupboard_ui
 	_set_player_frozen(true)
-	_prompt.visible = false
+	_set_main_hud_visible(false)
 	_cupboard_ui.open(inventory, _player.playerInventory, "Counter Cabinet")
 
 func _open_custom_appearance_ui() -> void:
@@ -885,12 +1058,31 @@ func _open_custom_appearance_ui() -> void:
 		return
 	_active_ui = _custom_appearance_ui
 	_set_player_frozen(true)
-	_prompt.visible = false
+	_set_main_hud_visible(false)
 	_custom_appearance_ui.open(_player)
 
 func _on_ui_closed() -> void:
 	_active_ui = null
 	_set_player_frozen(false)
+	_set_main_hud_visible(true)
+	_update_dining_ui()
+
+# 打开交互 UI 时隐藏整个 HUD（main_ui + 右上角点单 HUD），关闭后恢复。
+func _set_main_hud_visible(visible: bool) -> void:
+	if _player != null:
+		var game_ui := _player.get_node_or_null("GameUI")
+		if game_ui != null:
+			game_ui.visible = visible
+			# main_ui 内部使用 CanvasLayer，CanvasLayer 不受父级 visible 影响。
+			for child in game_ui.get_children():
+				if child is CanvasLayer:
+					child.visible = visible
+	if _dining_ui != null:
+		_dining_ui.set_active(
+			visible and BusinessManager.is_open and not is_edit_mode() and _active_ui == null
+		)
+	if not visible and _prompt != null:
+		_prompt.visible = false
 
 func _set_player_frozen(frozen: bool) -> void:
 	_player.set_physics_process(not frozen)
@@ -1063,8 +1255,9 @@ func _update_hover() -> void:
 	var is_wall := _mode == BuildUi.PlaceMode.WALL
 	var cells: Array[Vector2i] = [cell]
 
-	# 删除模式：红色高亮，只有可删除的内容才有效
-	if _build_ui.get_delete_mode():
+	# 删除模式 / 擦除区域：红色高亮，只有可删除的内容才有效
+	var deleting := _build_ui.get_delete_mode() or _mode == BuildUi.PlaceMode.ZONE_ERASE
+	if deleting:
 		match _mode:
 			BuildUi.PlaceMode.FLOOR:
 				cells = _brush_cells(cell)
@@ -1073,7 +1266,7 @@ func _update_hover() -> void:
 						valid = true
 			BuildUi.PlaceMode.WALL:
 				valid = InnManager.manual_walls.has(cell)
-			BuildUi.PlaceMode.ZONE:
+			BuildUi.PlaceMode.ZONE, BuildUi.PlaceMode.ZONE_ERASE:
 				cells = _brush_cells(cell)
 				for brush_cell in cells:
 					if InnManager.zones.has(brush_cell):
@@ -1085,11 +1278,10 @@ func _update_hover() -> void:
 	match _mode:
 		BuildUi.PlaceMode.FLOOR:
 			cells = _brush_cells(cell)
-			var any_placed := false
-			for brush_cell in cells:
-				if InnManager.placed_floors.has(brush_cell):
-					any_placed = true
-			valid = InnManager.can_place_floor_block(cells) or any_placed
+			valid = InnManager.can_place_earth_floor_block(cells)
+		BuildUi.PlaceMode.FLOOR_APPEARANCE:
+			cells = _brush_cells(cell)
+			valid = InnManager.can_restyle_floor_block(cells, _build_ui.get_floor_style())
 		BuildUi.PlaceMode.WALL:
 			valid = InnManager.can_place_wall(cell)
 		BuildUi.PlaceMode.ZONE:
@@ -1146,6 +1338,14 @@ func _update_ghost(anchor: Vector2i, data: PlaceableData, valid: bool, mirrored:
 			cabinet_node.position = Vector2.ZERO
 			body_node.position = body_visual - cabinet_visual
 			ghost.position = cabinet_visual
+			PlaceableShadow.apply(
+				cabinet_node, data, mirrored,
+				cabinet_node.to_local(_footprint_shadow_center(anchor, data, mirrored))
+			)
+			PlaceableShadow.apply(
+				body_node, body_data, mirrored,
+				body_node.to_local(_footprint_shadow_center(body_anchor, body_data, mirrored))
+			)
 			ghost.modulate = tint
 			ghost.visible = true
 			return
@@ -1158,6 +1358,10 @@ func _update_ghost(anchor: Vector2i, data: PlaceableData, valid: bool, mirrored:
 	)
 	_apply_mirror_to_node(ghost, data, mirrored)
 	ghost.position = _visual_position(ghost, bbox_center) + data.visualOffset
+	PlaceableShadow.apply(
+		ghost, data, mirrored,
+		ghost.to_local(_footprint_shadow_center(anchor, data, mirrored))
+	)
 	ghost.modulate = tint
 	ghost.visible = true
 
@@ -1185,7 +1389,7 @@ func _ensure_ghost(data: PlaceableData) -> Node2D:
 	if InnManager.is_counter_cabinet(data):
 		_ghost = Node2D.new()
 		_ghost.name = "PlaceGhost"
-		_ghost.z_index = 101
+		_ghost.z_index = WorldSort.OVERLAY_Z + 1
 		add_child(_ghost)
 		var cabinet_node: Node2D = data.scene.instantiate()
 		_ghost.add_child(cabinet_node)
@@ -1198,7 +1402,7 @@ func _ensure_ghost(data: PlaceableData) -> Node2D:
 
 	_ghost = data.scene.instantiate()
 	_ghost.name = "PlaceGhost"
-	_ghost.z_index = 101
+	_ghost.z_index = WorldSort.OVERLAY_Z + 1
 	add_child(_ghost)
 	_disable_collision(_ghost)
 	return _ghost
@@ -1229,11 +1433,13 @@ func _build_move_ghost() -> void:
 
 	_move_ghost = Node2D.new()
 	_move_ghost.name = "MoveGhost"
-	_move_ghost.z_index = 101
+	_move_ghost.z_index = WorldSort.OVERLAY_Z + 1
 	add_child(_move_ghost)
 
+	# 移动已有物品时不显示阴影贴图（新放置的预览 Ghost 才显示阴影）。
 	var base_node: Node2D = base_data.scene.instantiate()
-	_apply_mirror_to_node(base_node, base_data, bool(_moving_group.get("mirrored", false)))
+	var initial_base_mirrored := bool(_moving_group.get("mirrored", false))
+	_apply_mirror_to_node(base_node, base_data, initial_base_mirrored)
 	base_node.position = Vector2.ZERO
 	_move_ghost.add_child(base_node)
 	_disable_collision(base_node)
@@ -1277,6 +1483,23 @@ func _object_bbox_center(anchor: Vector2i, data: PlaceableData, mirrored: bool =
 		front_center.y
 	)
 
+# 阴影贴图区域中心：横向对齐占地格中心，纵向把贴图底边对齐占地范围底边。
+# 阴影贴图直接按占地格绘制，个别贴图区域顶部可能带有透明留白，底边对齐可保证形状与占地格完全重合。
+func _footprint_shadow_center(anchor: Vector2i, data: PlaceableData, mirrored: bool = false) -> Vector2:
+	var cells := data.footprint_cells_mirrored(anchor, mirrored)
+	if cells.is_empty():
+		return _cell_center(anchor)
+	var sum := Vector2.ZERO
+	for cell in cells:
+		sum += _cell_center(cell)
+	var center := sum / float(cells.size())
+	if data.shadowTexture == null:
+		return center
+	var fp := data.get_footprint_mirrored(mirrored)
+	var footprint_height := 8.0 * float(fp.x + fp.y)
+	var texture_height := float(data.shadowTexture.get_size().y)
+	return Vector2(center.x, center.y + footprint_height * 0.5 - texture_height * 0.5)
+
 func _is_mouse_over_ui() -> bool:
 	var hovered := get_viewport().gui_get_hovered_control()
 	return hovered != null and _build_ui.is_ancestor_of(hovered)
@@ -1288,7 +1511,7 @@ func _cell_center(cell: Vector2i) -> Vector2:
 # 笔刷锚点：地板 1×1 以鼠标格为准；2×2 / 4×4 继续按默认地板起点对齐。
 # 区域使用以鼠标格为中心的 1/2/4 笔刷。
 func _brush_anchor(center: Vector2i) -> Vector2i:
-	if _mode == BuildUi.PlaceMode.FLOOR:
+	if _mode == BuildUi.PlaceMode.FLOOR or _mode == BuildUi.PlaceMode.FLOOR_APPEARANCE:
 		var size := _build_ui.get_brush_size()
 		if size <= 1:
 			return center
@@ -1297,7 +1520,7 @@ func _brush_anchor(center: Vector2i) -> Vector2i:
 			floori(float(center.x - origin.x) / size) * size,
 			floori(float(center.y - origin.y) / size) * size
 		)
-	if _mode == BuildUi.PlaceMode.ZONE:
+	if _mode == BuildUi.PlaceMode.ZONE or _mode == BuildUi.PlaceMode.ZONE_ERASE:
 		var size := _build_ui.get_brush_size()
 		var offset := floori((size - 1) / 2.0)
 		return center - Vector2i(offset, offset)
@@ -1313,20 +1536,23 @@ func _brush_cells(center: Vector2i) -> Array[Vector2i]:
 			cells.append(anchor + Vector2i(dx, dy))
 	return cells
 
-# 让场景素材的「可见区域」水平中心对齐占地外接框中心，
+# 让场景素材的「完整贴图区域」水平中心对齐占地外接框中心，
 # 最底部对齐占地范围前角格的底顶点。
-# 素材在制作时已按地图网格对齐，因此这里使用精灵的可见像素范围（而非透明留白）。
+# 每个素材区域的宽度与 footprint 的屏幕宽高一一对应，透明留白也是美术
+# 对齐的一部分（例如凳子底部留白 4px、桌子只留 1px）。如果按可见像素
+# 裁剪后再居中，凳子会被整体下移几像素，和桌子/地图格错位，因此这里
+# 必须使用完整贴图区域，而不是非透明像素的包围盒。
 func _visual_position(node: Node2D, foot_center: Vector2) -> Vector2:
-	var bounds := _node_visible_rect(node)
+	var bounds := _node_sprite_rect(node)
 	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
 		return foot_center
 	var center_x := bounds.position.x + bounds.size.x * 0.5
 	var bottom := bounds.position.y + bounds.size.y
 	return Vector2(foot_center.x - center_x, foot_center.y + 8.0 - bottom)
 
-# 组合物品（柜台 Body/Cabinet）取所有可见 Sprite2D 的并集，
-# 这样多贴图物品也能按整体可见区域对齐到占地格。
-func _node_visible_rect(node: Node2D) -> Rect2:
+# 组合物品（柜台 Body/Cabinet）取所有可见 Sprite2D 的完整贴图区域并集，
+# 这样多贴图物品也能按整体区域对齐到占地格。
+func _node_sprite_rect(node: Node2D) -> Rect2:
 	var result := Rect2()
 	var has := false
 	for sprite in _collect_sprites(node):
@@ -1336,7 +1562,7 @@ func _node_visible_rect(node: Node2D) -> Rect2:
 			continue
 		if not sprite.is_inside_tree() and not sprite.visible:
 			continue
-		var rect := _sprite_visible_rect(sprite)
+		var rect := _sprite_rect(sprite)
 		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 			continue
 		if not has:
@@ -1349,49 +1575,22 @@ func _node_visible_rect(node: Node2D) -> Rect2:
 func _collect_sprites(node: Node) -> Array[Sprite2D]:
 	var result: Array[Sprite2D] = []
 	for child in node.get_children():
-		if child is Sprite2D:
+		if child is Sprite2D and not PlaceableShadow.is_shadow_sprite(child):
 			result.append(child as Sprite2D)
 		result.append_array(_collect_sprites(child))
 	return result
 
-func _sprite_visible_rect(sprite: Sprite2D) -> Rect2:
+# 精灵的完整贴图矩形（相对节点坐标，包含透明留白）。
+func _sprite_rect(sprite: Sprite2D) -> Rect2:
 	var texture := sprite.texture
 	if texture == null:
 		return Rect2()
 	var size := texture.get_size()
-	var used := _sprite_visible_bounds(texture)
 	var sprite_scale := sprite.scale.abs()
 	var origin := sprite.position + sprite.offset
 	if sprite.centered:
 		origin -= size * 0.5
-	return Rect2(origin + used.position * sprite_scale, used.size * sprite_scale)
-
-var _visible_bounds_cache: Dictionary = {}
-
-# 计算纹理内非透明像素的范围（相对纹理左上角）
-func _sprite_visible_bounds(texture: Texture2D) -> Rect2:
-	var key := texture.get_instance_id()
-	if _visible_bounds_cache.has(key):
-		return _visible_bounds_cache[key]
-
-	var rect := Rect2(Vector2.ZERO, texture.get_size())
-	if texture is AtlasTexture:
-		var atlas_texture := texture as AtlasTexture
-		if atlas_texture.atlas != null and atlas_texture.atlas.get_image() != null:
-			var region := Rect2i(atlas_texture.region)
-			var atlas_image := atlas_texture.atlas.get_image()
-			var used := atlas_image.get_region(region).get_used_rect()
-			if used.size.x > 0 and used.size.y > 0:
-				rect = Rect2(used.position, used.size)
-	else:
-		var image := texture.get_image()
-		if image != null:
-			var used := image.get_used_rect()
-			if used.size.x > 0 and used.size.y > 0:
-				rect = Rect2(used.position, used.size)
-
-	_visible_bounds_cache[key] = rect
-	return rect
+	return Rect2(origin, size * sprite_scale)
 
 func _apply_mirror_to_node(node: Node2D, data: PlaceableData, mirrored: bool) -> void:
 	# 组合物品（柜台等）自己处理多个实体和镜像贴图
@@ -1404,16 +1603,27 @@ func _apply_mirror_to_node(node: Node2D, data: PlaceableData, mirrored: bool) ->
 	if not sprite.has_meta("base_texture"):
 		sprite.set_meta("base_texture", sprite.texture)
 	var base_texture: Texture2D = sprite.get_meta("base_texture")
-	if mirrored and data.mirroredTexture != null:
-		sprite.texture = data.mirroredTexture
-	else:
+	if not mirrored:
 		sprite.texture = base_texture
+		_set_flip_h(node, false)
+	elif data.mirroredTexture != null:
+		sprite.texture = data.mirroredTexture
+		_set_flip_h(node, false)
+	else:
+		# 没有专门镜像图的对象，直接水平翻转所有 Sprite2D。
+		sprite.texture = base_texture
+		_set_flip_h(node, true)
 
-func _find_primary_sprite(node: Node) -> Sprite2D:
+func _set_flip_h(node: Node2D, value: bool) -> void:
 	for child in node.get_children():
 		if child is Sprite2D:
-			return child
-	return null
+			if not PlaceableShadow.is_shadow_sprite(child):
+				(child as Sprite2D).flip_h = value
+		elif child is Node2D:
+			_set_flip_h(child, value)
+
+func _find_primary_sprite(node: Node) -> Sprite2D:
+	return PlaceableShadow.find_primary_sprite(node)
 
 func _world_to_cell(world_position: Vector2) -> Vector2i:
 	var map_cell := _ground_base.local_to_map(_ground_base.to_local(world_position))
@@ -1456,7 +1666,13 @@ func _on_party_spawn_requested(table_key: String) -> void:
 	if chairs.size() < 2:
 		DiningManager.abort_spawn(anchor)
 		return
-	var party_size := DiningManager.get_party_size(info)
+	var slots := DiningManager.get_seat_slots(info)
+	var party_size := DiningManager.get_order_party_size(info)
+	if party_size > slots.size():
+		party_size = slots.size()
+	if party_size <= 0:
+		DiningManager.abort_spawn(anchor)
+		return
 
 	var spawn_position := _cell_center(SPAWN_CELL)
 	if _diner_spawn_point != null and _diner_spawn_point.is_configured():
@@ -1477,16 +1693,19 @@ func _on_party_spawn_requested(table_key: String) -> void:
 		actor.global_position = spawn_position + Vector2(-8.0 + float(i) * 16.0, 0.0)
 		actor.despawn_requested.connect(_on_diner_despawn_requested)
 
-		var chair_anchor: Vector2i = chairs[i]
+		var slot: Dictionary = slots[i]
+		var chair_anchor: Vector2i = slot["chair"]
+		var seat_index := int(slot["seat"])
 		var facing := _chair_sit_facing(anchor, chair_anchor, info)
-		var seat := _chair_seat_position(chair_anchor, facing)
-		var approach := _chair_approach_cell(anchor, chair_anchor, info)
+		var seat := _chair_seat_position(chair_anchor, facing, seat_index)
+		var approach := _chair_approach_cell(anchor, chair_anchor, info, seat_index)
 		if actor.brain != null and actor.brain.has_method("assign_dining"):
 			actor.brain.assign_dining(table_key, i, chair_anchor, seat, facing, approach)
 		actors.append(actor)
 
 	_party_actors[table_key] = actors
 	DiningManager.register_party(anchor, actors, profiles)
+	_update_world_sort()
 
 # 玩家离开客栈再回来时，已经坐下/用餐中的桌子直接按原状态恢复食客。
 func _restore_persisted_parties() -> void:
@@ -1500,7 +1719,10 @@ func _restore_persisted_parties() -> void:
 		var chairs: Array = info.get("chairs", [])
 		if chairs.size() < 2:
 			continue
-		var party_size := DiningManager.get_party_size(info)
+		var slots := DiningManager.get_seat_slots(info)
+		var party_size := DiningManager.get_order_party_size(info)
+		if party_size > slots.size():
+			party_size = slots.size()
 		var stored_profiles: Array = info.get("party_profiles", [])
 		var actors: Array = []
 		for i in range(party_size):
@@ -1518,28 +1740,39 @@ func _restore_persisted_parties() -> void:
 			actor.collision_mask = 0
 			actor.despawn_requested.connect(_on_diner_despawn_requested)
 
-			var chair_anchor: Vector2i = chairs[i]
+			var slot: Dictionary = slots[i]
+			var chair_anchor: Vector2i = slot["chair"]
+			var seat_index := int(slot["seat"])
 			var facing := _chair_sit_facing(anchor, chair_anchor, info)
-			var seat := _chair_seat_position(chair_anchor, facing)
-			var approach := _chair_approach_cell(anchor, chair_anchor, info)
+			var seat := _chair_seat_position(chair_anchor, facing, seat_index)
+			var approach := _chair_approach_cell(anchor, chair_anchor, info, seat_index)
 			actor.global_position = seat
 			if actor.brain != null and actor.brain.has_method("assign_dining"):
 				actor.brain.assign_dining(table_key, i, chair_anchor, seat, facing, approach, true)
 			actors.append(actor)
 		_party_actors[table_key] = actors
 		DiningManager.register_restored_party(anchor, actors)
+		_update_world_sort()
 
 func _on_party_despawn_requested(table_key: String, immediate: bool) -> void:
 	var actors: Array = _party_actors.get(table_key, [])
 	for actor in actors:
 		if not is_instance_valid(actor):
 			continue
+		if actor.has_method("set_eating"):
+			actor.set_eating(false)
 		if immediate:
 			actor.queue_free()
 		elif actor.brain != null and actor.brain.has_method("request_leave"):
 			actor.brain.request_leave(false)
 	if immediate:
 		_party_actors.erase(table_key)
+		_update_world_sort()
+
+func _on_table_eating_started(table_key: String) -> void:
+	for actor in _party_actors.get(table_key, []):
+		if is_instance_valid(actor) and actor.has_method("set_eating"):
+			actor.set_eating(true)
 
 func _on_diner_despawn_requested(actor: NpcActor) -> void:
 	var table_key := ""
@@ -1548,12 +1781,15 @@ func _on_diner_despawn_requested(actor: NpcActor) -> void:
 	if not table_key.is_empty():
 		var actors: Array = _party_actors.get(table_key, [])
 		actors.erase(actor)
-		if actors.is_empty():
+		var party_empty := actors.is_empty()
+		if party_empty:
 			_party_actors.erase(table_key)
 		var info := DiningManager.get_table_by_key(table_key)
 		if not info.is_empty():
 			DiningManager.remove_party_member(info["anchor"], actor)
 	if is_instance_valid(actor):
+		if actor.has_method("set_eating"):
+			actor.set_eating(false)
 		actor.queue_free()
 
 func _chair_side(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dictionary) -> StringName:
@@ -1585,13 +1821,127 @@ func _chair_sit_facing(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dic
 			return &"nw"
 	return &"sw"
 
-func _chair_seat_position(chair_anchor: Vector2i, _facing: StringName) -> Vector2:
+func _chair_seat_position(chair_anchor: Vector2i, facing: StringName, seat_index: int = 0) -> Vector2:
 	var node := _object_nodes.get(chair_anchor) as Node2D
 	if node != null:
-		return node.global_position + Vector2(0, -6)
+		var mirrored := InnManager.is_object_mirrored(chair_anchor)
+		var chair_data := InnManager.get_placeable(int(InnManager.objects.get(chair_anchor, 0)))
+		# 第 1 个座位用 Seat/SeatMirrored，第 2 个用 Seat1/Seat1Mirrored。
+		var marker_name := _seat_marker_name(mirrored, seat_index)
+		var marker := node.get_node_or_null(marker_name) as Marker2D
+		if marker == null:
+			marker = node.get_node_or_null("SeatMirrored" if mirrored else "Seat") as Marker2D
+		if marker == null:
+			marker = node.get_node_or_null("Seat") as Marker2D
+		var seat := marker.global_position if marker != null else node.global_position + Vector2(0, -6)
+		if chair_data != null:
+			seat += chair_data.get_seat_offset(facing, seat_index, mirrored)
+		return seat
 	return _cell_center(chair_anchor) + Vector2(0, -4)
 
-func _chair_approach_cell(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dictionary) -> Vector2i:
+func _seat_marker_name(mirrored: bool, seat_index: int) -> String:
+	var base := "Seat" if seat_index == 0 else "Seat%d" % seat_index
+	return base + ("Mirrored" if mirrored else "")
+
+# ==================== 世界排序 ====================
+# 每帧把“排序单元”按 Y 排名，写成 z_index。
+# 活跃的桌椅组合作为一个单元，内部再按固定层偏移。
+func _update_world_sort() -> void:
+	var units: Array = []
+	var grouped := {}
+
+	# 活跃桌椅组合
+	for table_key in _party_actors.keys():
+		var info := DiningManager.get_table_by_key(table_key)
+		if info.is_empty():
+			continue
+		var anchor: Vector2i = info.get("anchor", Vector2i(-999, -999))
+		var table_node := _object_nodes.get(anchor) as Node2D
+		if table_node == null:
+			continue
+		var used := {}
+		var slots := DiningManager.get_seat_slots(info)
+		var count := mini(DiningManager.get_order_party_size(info), slots.size())
+		for i in range(count):
+			used[slots[i]["chair"]] = true
+		for chair_anchor in used.keys():
+			var chair_node := _object_nodes.get(chair_anchor) as Node2D
+			if chair_node != null:
+				grouped[chair_node] = true
+		grouped[table_node] = true
+		for actor in _party_actors[table_key]:
+			if is_instance_valid(actor) and actor.visual != null and actor.visual.is_sitting():
+				grouped[actor] = true
+		units.append({
+			"node": table_node,
+			"y": table_node.global_position.y,
+			"x": table_node.global_position.x,
+			"name": String(table_node.name),
+			"group": table_key,
+			"info": info,
+			"used": used,
+		})
+
+	# 独立家具
+	for node in _object_nodes.values():
+		if not is_instance_valid(node) or grouped.has(node):
+			continue
+		units.append({"node": node, "y": node.global_position.y, "x": node.global_position.x, "name": String(node.name)})
+
+	# 墙体
+	for sprite in _wall_sprites.values():
+		if is_instance_valid(sprite):
+			units.append({"node": sprite, "y": sprite.global_position.y, "x": sprite.global_position.x, "name": String(sprite.name)})
+
+	# 玩家 / 食客 / 其他客栈角色
+	if _objects != null:
+		for child in _objects.get_children():
+			if child is CharacterBody2D and not grouped.has(child):
+				units.append({"node": child, "y": child.global_position.y, "x": child.global_position.x, "name": String(child.name)})
+
+	units.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["y"] == b["y"]:
+			if a["x"] == b["x"]:
+				return a["name"] < b["name"]
+			return a["x"] < b["x"]
+		return a["y"] < b["y"]
+	)
+
+	for i in range(units.size()):
+		var base := WorldSort.z_for_rank(i)
+		var unit: Dictionary = units[i]
+		if unit.has("group"):
+			_apply_group_rank(unit, base)
+		else:
+			var node := unit["node"] as CanvasItem
+			if node != null and node.z_index != base:
+				node.z_index = base
+
+func _apply_group_rank(unit: Dictionary, base: int) -> void:
+	var info: Dictionary = unit["info"]
+	var anchor: Vector2i = info.get("anchor", Vector2i(-999, -999))
+	var table_node := unit["node"] as CanvasItem
+	if table_node != null and table_node.z_index != base:
+		table_node.z_index = base
+	for chair_anchor in unit["used"].keys():
+		var chair_node := _object_nodes.get(chair_anchor) as CanvasItem
+		if chair_node == null:
+			continue
+		var facing := _chair_sit_facing(anchor, chair_anchor, info)
+		var layer := -3 if (facing == &"sw" or facing == &"se") else 2
+		var z := WorldSort.with_layer(base, layer)
+		if chair_node.z_index != z:
+			chair_node.z_index = z
+	for actor in _party_actors.get(unit["group"], []):
+		if not is_instance_valid(actor) or actor.visual == null:
+			continue
+		if actor.visual.is_sitting():
+			var actor_node := actor as CanvasItem
+			if actor_node.z_index != base:
+				actor_node.z_index = base
+			actor.visual.configure_sit_layers(base)
+
+func _chair_approach_cell(table_anchor: Vector2i, chair_anchor: Vector2i, info: Dictionary, seat_index: int = 0) -> Vector2i:
 	var side := _chair_side(table_anchor, chair_anchor, info)
 	var chair_data := InnManager.get_placeable(int(InnManager.objects.get(chair_anchor, 0)))
 	var footprint := Vector2i.ONE
@@ -1609,13 +1959,20 @@ func _chair_approach_cell(table_anchor: Vector2i, chair_anchor: Vector2i, info: 
 		&"right":
 			outward = Vector2i(1, 0)
 
+	# 大椅子的第 2 个座位沿椅子宽度错开一个格子，避免两人走同一个点。
+	var lateral := Vector2i.ZERO
+	if seat_index > 0:
+		lateral = Vector2i(-outward.y, outward.x)
+
 	var base := chair_anchor + Vector2i(floori((footprint.x - 1) / 2.0), floori((footprint.y - 1) / 2.0))
 	var walls: Dictionary = InnManager.get_all_walls()
 	var candidates: Array[Vector2i] = [
+		base + outward + lateral,
 		base + outward,
+		chair_anchor + outward + lateral,
 		chair_anchor + outward,
-		chair_anchor + footprint - Vector2i.ONE + outward,
-		base + outward * 2,
+		chair_anchor + footprint - Vector2i.ONE + outward + lateral,
+		base + outward * 2 + lateral,
 	]
 	for candidate in candidates:
 		if _is_diner_free(candidate, walls):
@@ -1700,7 +2057,7 @@ func _is_near_counter() -> bool:
 	if _player == null:
 		return false
 	var anchor := InnManager.get_counter_anchor()
-	if anchor.x < 0:
+	if anchor == InnManager.INVALID_CELL:
 		return false
 	var node := _object_nodes.get(anchor) as Node2D
 	if node == null:
@@ -1715,7 +2072,7 @@ func _is_near_counter() -> bool:
 
 func _find_nearest_table_in_range() -> Vector2i:
 	var best := INTERACT_RANGE
-	var best_anchor := Vector2i(-1, -1)
+	var best_anchor := InnManager.INVALID_CELL
 	for info in DiningManager.get_tables():
 		var anchor: Vector2i = info["anchor"]
 		var data: PlaceableData = info.get("data")
@@ -1739,7 +2096,10 @@ func _table_prompt_text(anchor: Vector2i) -> String:
 		if not bool(order.get("served", false)):
 			outstanding += 1
 	if state == DiningManager.TableState.IN_USE and outstanding > 0:
-		return "先去柜台取菜" if _held_dishes.is_empty() else "按空格上菜"
+		var wait_seconds := ceili(DiningManager.get_wait_left(anchor))
+		if _held_dishes.is_empty():
+			return "先去柜台取菜（客人等待 %d 秒）" % wait_seconds
+		return "按空格上菜（客人等待 %d 秒）" % wait_seconds
 	if state == DiningManager.TableState.EATING:
 		return "食客用餐中..."
 	return "餐桌"
@@ -1844,7 +2204,7 @@ func _refresh_table_visual(anchor: Vector2i) -> void:
 func _update_dining_ui() -> void:
 	if _dining_ui == null:
 		return
-	var active := BusinessManager.is_open and not is_edit_mode()
+	var active := BusinessManager.is_open and not is_edit_mode() and _active_ui == null
 	_dining_ui.set_active(active)
 	_dining_ui.set_orders(DiningManager.get_outstanding_orders())
 	_dining_ui.set_near_counter(_is_near_counter())
@@ -1863,6 +2223,14 @@ func _flash_dining(text: String) -> void:
 	if _dining_ui != null:
 		_dining_ui.flash(text)
 
+func _on_table_settled(_table_key: String, summary: Dictionary) -> void:
+	var dishes: Array = summary.get("dishes", [])
+	if dishes.is_empty():
+		return
+	var price := int(summary.get("price", 0))
+	var reputation := int(summary.get("reputation", 0))
+	_flash_dining("本桌结算：%s，声望 +%d" % [MoneyUtils.format_text(price), reputation])
+
 func _on_dining_tables_changed() -> void:
 	_refresh_dining_visuals()
 	_update_dining_ui()
@@ -1880,7 +2248,7 @@ func _on_orders_changed() -> void:
 
 func _on_business_state_changed(is_open: bool) -> void:
 	if _dining_ui != null:
-		_dining_ui.set_active(is_open and not is_edit_mode())
+		_dining_ui.set_active(is_open and not is_edit_mode() and _active_ui == null)
 	if is_open:
 		_ensure_player_rag()
 		DiningManager.refresh_tables()

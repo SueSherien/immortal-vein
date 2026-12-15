@@ -9,11 +9,14 @@ signal itemDropped(slotIndex: int, item: ItemData)
 
 @onready var slotBackground: ColorRect = $SlotBackGround
 @onready var centerContainer: CenterContainer = $SlotBackGround/CenterContainer
+@onready var reputationBadge: ReputationBadge = $SlotBackGround/ReputationBadge
 
 var slotIndex: int = -1
 var slotItemNode: SlotItem = null
 # 允许拖拽出去的物品（库存格由 UI 赋值；菜谱 / 原料槽留空）
 var dragItem: ItemData = null
+# 通用拖拽数据（例如点菜单的 RecipeData）。非空时优先于 dragItem。
+var dragData: Dictionary = {}
 
 const SLOT_EMPTY_COLOR = Color(0.961, 0.945, 0.902, 0.0)
 const SLOT_FILLED_COLOR = Color(0.961, 0.945, 0.902, 1.0)
@@ -24,6 +27,8 @@ const SLOT_HIGHLIGHT_COLOR = Color(0.96, 0.82, 0.35, 1.0)
 func _ready():
 	button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
 	_resetColor()
+	if reputationBadge != null:
+		reputationBadge.set_reputation(0)
 
 func _resetColor():
 	slotBackground.color = SLOT_EMPTY_COLOR
@@ -31,6 +36,8 @@ func _resetColor():
 # ==================== 显示 ====================
 # 用 Slot 数据更新显示（不持有 slotData，只显示）
 func displaySlot(slot: Slot):
+	if reputationBadge != null:
+		reputationBadge.set_reputation(0)
 	if not slot or slot.isEmpty():
 		clearDisplay()
 		return
@@ -57,6 +64,10 @@ func displayRequirement(item: ItemData, required: int, available: int) -> void:
 	slotItemNode.amountLabel.text = str(required if available >= required else available)
 	slotBackground.color = SLOT_FILLED_COLOR if available >= required else SLOT_MISSING_COLOR
 
+func set_reputation(value: int) -> void:
+	if reputationBadge != null:
+		reputationBadge.set_reputation(value)
+
 func setHighlighted(value: bool) -> void:
 	if value:
 		slotBackground.color = SLOT_HIGHLIGHT_COLOR
@@ -67,6 +78,8 @@ func setHighlighted(value: bool) -> void:
 		_resetColor()
 
 func clearDisplay():
+	if reputationBadge != null:
+		reputationBadge.set_reputation(0)
 	if slotItemNode:
 		centerContainer.remove_child(slotItemNode)
 		slotItemNode.queue_free()
@@ -75,6 +88,16 @@ func clearDisplay():
 
 # ==================== 拖拽 ====================
 func _get_drag_data(_at_position: Vector2):
+	if not dragData.is_empty():
+		var preview_texture: Texture2D = dragData.get("preview", null)
+		if preview_texture != null:
+			var data_preview := TextureRect.new()
+			data_preview.texture = preview_texture
+			data_preview.custom_minimum_size = Vector2(32, 32)
+			data_preview.size = Vector2(32, 32)
+			data_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			set_drag_preview(data_preview)
+		return dragData
 	if dragItem == null:
 		return null
 	var preview := TextureRect.new()
